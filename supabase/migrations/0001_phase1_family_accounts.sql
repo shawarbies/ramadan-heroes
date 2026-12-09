@@ -1,68 +1,197 @@
-create extension if not exists pgcrypto;
 
-create table public.parent_profiles (
- id uuid primary key references auth.users(id) on delete cascade,
- display_name text not null default '',
- created_at timestamptz not null default now()
+-- Phase 2.1: Secure child authentication
+
+CREATE TABLE public.child_sessions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    child_id uuid NOT NULL
+        REFERENCES public.child_profiles(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
 );
-create table public.families (
- id uuid primary key default gen_random_uuid(),
- name text not null check(char_length(name) between 1 and 80),
- created_by uuid not null unique references auth.users(id) on delete cascade,
- created_at timestamptz not null default now()
+
+CREATE INDEX child_sessions_child_idx
+ON public.child_sessions(child_id);
+
+CREATE TABLE public.child_pin_attempts (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    child_id uuid NOT NULL
+        REFERENCES public.child_profiles(id) ON DELETE CASCADE,
+    attempted_at timestamptz NOT NULL DEFAULT now()
 );
-create table public.child_profiles (
- id uuid primary key default gen_random_uuid(),
- family_id uuid not null references public.families(id) on delete cascade,
- display_name text not null check(char_length(display_name) between 1 and 40),
- birth_year integer,
- avatar text not null default '🌟',
- pin_hash text not null,
- created_at timestamptz not null default now()
-);
-create index child_profiles_family_idx on public.child_profiles(family_id);
 
-alter table public.parent_profiles enable row level security;
-alter table public.families enable row level security;
-alter table public.child_profiles enable row level security;
+CREATE INDEX child_pin_attempts_lookup_idx
+ON public.child_pin_attempts(child_id, attempted_at);
 
-create policy "parent reads own profile" on public.parent_profiles for select to authenticated using(id=auth.uid());
-create policy "parent updates own profile" on public.parent_profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
-create policy "parent reads own family" on public.families for select to authenticated using(created_by=auth.uid());
-create policy "parent creates own family" on public.families for insert to authenticated with check(created_by=auth.uid());
-create policy "parent updates own family" on public.families for update to authenticated using(created_by=auth.uid()) with check(created_by=auth.uid());
-create policy "parent reads own children" on public.child_profiles for select to authenticated using(exists(select 1 from public.families f where f.id=family_id and f.created_by=auth.uid()));
+ALTER TABLE public.child_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.child_pin_attempts ENABLE ROW LEVEL SECURITY;
 
-create or replace function public.on_parent_signup()
-returns trigger language plpgsql security definer set search_path=''
-as $$
-begin
- insert into public.parent_profiles(id,display_name)
- values(new.id,coalesce(new.raw_user_meta_data->>'parent_name',''))
- on conflict(id) do nothing;
- return new;
-end; $$;
-drop trigger if exists create_parent_profile on auth.users;
-create trigger create_parent_profile after insert on auth.users for each row execute procedure public.on_parent_signup();
+REVOKE ALL ON public.child_sessions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.child_pin_attempts FROM PUBLIC, anon, authenticated;
 
-create or replace function public.parent_add_child(p_family_id uuid,p_display_name text,p_birth_year integer,p_avatar text,p_pin text)
-returns uuid language plpgsql security definer set search_path=''
-as $$
-declare child_id uuid;
-begin
- if auth.uid() is null then raise exception 'Authentication required'; end if;
- if not exists(select 1 from public.families where id=p_family_id and created_by=auth.uid()) then raise exception 'Family access denied'; end if;
- if p_display_name is null or char_length(trim(p_display_name)) not between 1 and 40 then raise exception 'Invalid child name'; end if;
- if p_pin !~ '^[0-9]{6}$' then raise exception 'PIN must be six digits'; end if;
- if p_birth_year is not null and p_birth_year not between 2000 and extract(year from now())::int then raise exception 'Invalid birth year'; end if;
- insert into public.child_profiles(family_id,display_name,birth_year,avatar,pin_hash)
- values(p_family_id,trim(p_display_name),p_birth_year,coalesce(nullif(p_avatar,''),'🌟'),public.crypt(p_pin,public.gen_salt('bf',12)))
- returning id into child_id;
- return child_id;
-end; $$;
-revoke all on function public.parent_add_child(uuid,text,integer,text,text) from public,anon;
-grant execute on function public.parent_add_child(uuid,text,integer,text,text) to authenticated;
-revoke all on table public.child_profiles from anon,authenticated;
-grant select (id,family_id,display_name,birth_year,avatar,created_at) on public.child_profiles to authenticated;
-grant select,insert,update on public.families to authenticated;
-grant select,update on public.parent_profiles to authenticated;
+-- Verify a child's PIN.
+-- Only an authenticated parent who owns the family can do this.
+
+CREATE OR REPLACE FUNCTION public.verify_child_pin(
+    p_child_id uuid,
+    p_pin text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_hash text;
+    v_token text;
+    v_attempts integer;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    IF p_pin IS NULL OR p_pin !~ '^[0-9]{6}$' THEN
+        RAISE EXCEPTION 'Invalid child credentials';
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(p_child_id::text, 0)
+    );
+
+    SELECT c.pin_hash
+    INTO v_hash
+    FROM public.child_profiles c
+    JOIN public.families f ON f.id = c.family_id
+    WHERE c.id = p_child_id
+      AND f.created_by = auth.uid();
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Invalid child credentials';
+    END IF;
+
+    SELECT count(*)::integer
+    INTO v_attempts
+    FROM public.child_pin_attempts
+    WHERE child_id = p_child_id
+      AND attempted_at > now() - interval '15 minutes';
+
+    IF v_attempts >= 5 THEN
+        RAISE EXCEPTION 'Too many PIN attempts. Try again later.';
+    END IF;
+
+    INSERT INTO public.child_pin_attempts(child_id)
+    VALUES (p_child_id);
+
+    IF extensions.crypt(p_pin, v_hash) <> v_hash THEN
+        RAISE EXCEPTION 'Invalid child credentials';
+    END IF;
+
+    DELETE FROM public.child_pin_attempts
+    WHERE child_id = p_child_id;
+
+    DELETE FROM public.child_sessions
+    WHERE child_id = p_child_id
+       OR expires_at < now();
+
+    v_token := pg_catalog.encode(
+        extensions.gen_random_bytes(32),
+        'hex'
+    );
+
+    INSERT INTO public.child_sessions(
+        child_id,
+        token_hash,
+        expires_at
+    )
+    VALUES (
+        p_child_id,
+        pg_catalog.encode(
+            extensions.digest(
+                pg_catalog.convert_to(v_token, 'UTF8'),
+                'sha256'
+            ),
+            'hex'
+        ),
+        now() + interval '12 hours'
+    );
+
+    RETURN v_token;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.verify_child_pin(uuid,text)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.verify_child_pin(uuid,text)
+TO authenticated;
+
+
+-- Resolve an independent child session.
+-- The raw token is never stored in the database.
+
+CREATE OR REPLACE FUNCTION public.get_child_session(
+    p_token text
+)
+RETURNS TABLE(
+    child_id uuid,
+    display_name text,
+    avatar text,
+    family_name text,
+    expires_at timestamptz
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        c.id,
+        c.display_name,
+        c.avatar,
+        f.name,
+        s.expires_at
+    FROM public.child_sessions s
+    JOIN public.child_profiles c ON c.id = s.child_id
+    JOIN public.families f ON f.id = c.family_id
+    WHERE s.token_hash = pg_catalog.encode(
+        extensions.digest(
+            pg_catalog.convert_to(p_token, 'UTF8'),
+            'sha256'
+        ),
+        'hex'
+    )
+    AND s.expires_at > now()
+    AND p_token IS NOT NULL;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_child_session(text)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.get_child_session(text)
+TO anon, authenticated;
+
+
+-- Revoke a child session on logout.
+
+CREATE OR REPLACE FUNCTION public.end_child_session(
+    p_token text
+)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    DELETE FROM public.child_sessions
+    WHERE token_hash = pg_catalog.encode(
+        extensions.digest(
+            pg_catalog.convert_to(p_token, 'UTF8'),
+            'sha256'
+        ),
+        'hex'
+    );
+$function$;
+
+REVOKE ALL ON FUNCTION public.end_child_session(text)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.end_child_session(text)
+TO anon, authenticated;
