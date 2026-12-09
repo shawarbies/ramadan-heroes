@@ -1,0 +1,6 @@
+"use server";
+import {redirect} from "next/navigation"; import {createClient} from "@/lib/supabase/server";
+const val=(x:FormDataEntryValue|null)=>typeof x==="string"?x.trim():"";
+export async function login(fd:FormData){const email=val(fd.get("email")).toLowerCase(),password=val(fd.get("password"));const s=await createClient();const {error}=await s.auth.signInWithPassword({email,password});if(error)redirect("/login?error="+encodeURIComponent(error.message));redirect("/dashboard")}
+export async function signup(fd:FormData){const parent=val(fd.get("parentName")),family=val(fd.get("familyName")),email=val(fd.get("email")).toLowerCase(),password=val(fd.get("password"));if(!parent||!family||password.length<10)redirect("/signup?error=Complete%20all%20fields%20and%20use%20a%2010%2B%20character%20password");const s=await createClient();const {data,error}=await s.auth.signUp({email,password,options:{data:{parent_name:parent,family_name:family}}});if(error)redirect("/signup?error="+encodeURIComponent(error.message));if(data.session)redirect("/dashboard");redirect("/login?message=Check%20your%20email%20to%20confirm%20your%20account")}
+export async function logout(){const s=await createClient();await s.auth.signOut();redirect("/login")}
