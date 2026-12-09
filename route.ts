@@ -1,2 +1,0 @@
-import {NextResponse} from "next/server";import {createClient} from "@/lib/supabase/server";
-export async function GET(req:Request){const u=new URL(req.url),code=u.searchParams.get("code");if(code){const s=await createClient();const {error}=await s.auth.exchangeCodeForSession(code);if(!error)return NextResponse.redirect(new URL("/dashboard",u.origin))}return NextResponse.redirect(new URL("/login?error=Email%20confirmation%20failed",u.origin))}
