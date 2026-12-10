@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "../actions";
 import { makeFamily, addChild } from "./actions";
+import SubmitButton from "./submit-button";
 
 export default async function Page({
   searchParams,
@@ -172,7 +173,7 @@ export default async function Page({
                 />
               </label>
 
-              <button className="wide">Add child profile ✨</button>
+              <SubmitButton />
             </form>
 
             <p className="tiny">
