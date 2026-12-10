@@ -1,40 +1,13 @@
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { loginChild } from "./actions";
 
-export default async function KidsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const { data: family } = await supabase
-    .from("families")
-    .select("id,name")
-    .eq("created_by", user.id)
-    .maybeSingle();
-
-  if (!family) redirect("/dashboard");
-
-  const { data: children, error } = await supabase
-    .from("child_profiles")
-    .select("id,display_name,avatar,birth_year")
-    .eq("family_id", family.id)
-    .order("created_at");
-
-  if (error) {
-    return <main className="kids-page">
-      <section className="kids-panel">
-        <h1>Something went wrong</h1>
-        <p>We couldn't load your family members.</p>
-        <Link href="/dashboard">Back to Parent Space</Link>
-      </section>
-    </main>;
-  }
+export default async function KidsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
 
   return (
     <main className="kids-page">
@@ -43,31 +16,61 @@ export default async function KidsPage() {
           🌙 RAMADAN <strong>HEROES ✦</strong>
         </div>
 
-        <p className="kids-eyebrow">WELCOME, LITTLE HEROES</p>
-        <h1>Who's ready for an adventure?</h1>
+        <p className="kids-eyebrow">WELCOME BACK, LITTLE HERO!</p>
+
+        <h1>Ready for your adventure?</h1>
+
         <p className="kids-intro">
-          Choose your profile to start your Ramadan journey.
+          Enter your username and secret PIN to continue your Ramadan journey.
         </p>
 
-        <div className="hero-picker">
-          {children?.map((child) => (
-            <Link
-              key={child.id}
-              href={`/kids/pin?childId=${child.id}`}
-              className="hero-choice"
-            >
-              <span className="hero-avatar">{child.avatar}</span>
-              <strong>{child.display_name}</strong>
-              <small>Start adventure ✨</small>
-            </Link>
-          ))}
-        </div>
-
-        {!children?.length && (
-          <p>No child profiles yet. Ask a parent to add one.</p>
+        {params.error && (
+          <div className="error" role="alert">
+            {params.error}
+          </div>
         )}
 
-        <Link href="/dashboard" className="parent-link">
+        <form action={loginChild} className="kids-login-form">
+          <label>
+            Your username
+            <input
+              name="username"
+              type="text"
+              placeholder="e.g. sophia"
+              autoComplete="username"
+              autoCapitalize="none"
+              minLength={3}
+              maxLength={20}
+              pattern="[a-zA-Z0-9_]{3,20}"
+              required
+            />
+          </label>
+
+          <label>
+            Your 6-digit PIN
+            <input
+              name="pin"
+              type="password"
+              placeholder="Enter your PIN"
+              inputMode="numeric"
+              autoComplete="current-password"
+              pattern="[0-9]{6}"
+              minLength={6}
+              maxLength={6}
+              required
+            />
+          </label>
+
+          <button type="submit" className="wide">
+            🌟 Start My Adventure
+          </button>
+        </form>
+
+        <p className="tiny">
+          Ask your parent if you need help with your username or PIN.
+        </p>
+
+        <Link href="/login" className="parent-link">
           Parent Space
         </Link>
       </section>
