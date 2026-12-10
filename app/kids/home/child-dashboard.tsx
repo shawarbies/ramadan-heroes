@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { completeChildTask } from "../actions";
+import { childLogout, completeChildTask } from "../actions";
 
 type Task = {
   task_id: string;
@@ -131,14 +131,8 @@ export default function ChildDashboard({
             <span>RAMADAN <strong>HEROES</strong><i> ✦</i></span>
           </Link>
 
-          <form action="/kids/logout" method="post">
-            <button
-              className="hero-exit"
-              type="button"
-              onClick={() => {
-                window.location.href = "/kids";
-              }}
-            >
+          <form action={childLogout}>
+            <button className="hero-exit" type="submit">
               Exit
             </button>
           </form>
