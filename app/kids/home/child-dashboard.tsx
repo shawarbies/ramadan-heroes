@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { childLogout, completeChildTask } from "../actions";
+import { useLanguage } from "@/app/language-provider";
 
 type Task = {
   task_id: string;
@@ -28,37 +29,62 @@ type Props = {
 };
 
 const tabs = [
-  { id: "home", label: "Home", icon: "🏠" },
-  { id: "tasks", label: "Tasks", icon: "☑️" },
-  { id: "ramadan", label: "Ramadan", icon: "🌙" },
-  { id: "rewards", label: "Rewards", icon: "🎁" },
-  { id: "profile", label: "Profile", icon: "👤" },
+  { id: "home", label: "Home", arLabel: "الرئيسية", icon: "🏠" },
+  { id: "tasks", label: "Tasks", arLabel: "المهام", icon: "☑️" },
+  { id: "ramadan", label: "Ramadan", arLabel: "رمضان", icon: "🌙" },
+  { id: "rewards", label: "Rewards", arLabel: "المكافآت", icon: "🎁" },
+  { id: "profile", label: "Profile", arLabel: "ملفي", icon: "👤" },
 ];
 
 const categories = [
-  { id: "all", label: "All Tasks", icon: "✨" },
-  { id: "prayers", label: "Prayers", icon: "🕌" },
-  { id: "quran", label: "Quran", icon: "📖" },
-  { id: "dua_azkar", label: "Dua & Azkar", icon: "🤲" },
-  { id: "good_deeds", label: "Good Deeds", icon: "❤️" },
+  { id: "all", label: "All Tasks", arLabel: "كل المهام", icon: "✨" },
+  { id: "prayers", label: "Prayers", arLabel: "الصلوات", icon: "🕌" },
+  { id: "quran", label: "Quran", arLabel: "القرآن", icon: "📖" },
+  { id: "dua_azkar", label: "Dua & Azkar", arLabel: "الدعاء والأذكار", icon: "🤲" },
+  { id: "good_deeds", label: "Good Deeds", arLabel: "الأعمال الصالحة", icon: "❤️" },
 ];
 
-const comingSoon: Record<string, { title: string; description: string; icon: string }> = {
+const comingSoon: Record<string, { title: string; arTitle: string; description: string; arDescription: string; icon: string }> = {
   ramadan: {
     title: "Ramadan Journey",
+    arTitle: "رحلتي الرمضانية",
     description: "Your Ramadan calendar and daily challenges are coming soon.",
+    arDescription: "تقويم رمضان والتحديات اليومية قريباً.",
     icon: "🌙",
   },
   rewards: {
     title: "My Rewards",
+    arTitle: "مكافآتي",
     description: "Collect stars and exchange them for exciting rewards.",
+    arDescription: "اجمع النجوم واستبدلها بمكافآت رائعة.",
     icon: "🏆",
   },
   profile: {
     title: "My Hero Profile",
+    arTitle: "ملف البطل الخاص بي",
     description: "Your avatar, achievements and personal progress will appear here.",
+    arDescription: "ستظهر صورتك وإنجازاتك وتقدمك الشخصي هنا.",
     icon: "🦸",
   },
+};
+
+const taskTranslations: Record<
+  string,
+  { title: string; description: string }
+> = {
+  fajr: { title: "صلاة الفجر", description: "أدّ صلاة الفجر في وقتها." },
+  dhuhr: { title: "صلاة الظهر", description: "أدّ صلاة الظهر في وقتها." },
+  asr: { title: "صلاة العصر", description: "أدّ صلاة العصر في وقتها." },
+  maghrib: { title: "صلاة المغرب", description: "أدّ صلاة المغرب في وقتها." },
+  isha: { title: "صلاة العشاء", description: "أدّ صلاة العشاء في وقتها." },
+  read_quran: { title: "قراءة القرآن", description: "اقرأ بعض الآيات من القرآن الكريم." },
+  memorize_verse: { title: "حفظ آية", description: "احفظ آية جديدة من القرآن." },
+  morning_azkar: { title: "أذكار الصباح", description: "اقرأ أذكار الصباح." },
+  evening_azkar: { title: "أذكار المساء", description: "اقرأ أذكار المساء." },
+  daily_dua: { title: "دعاء اليوم", description: "احفظ أو اقرأ دعاءً اليوم." },
+  help_parents: { title: "مساعدة الوالدين", description: "ساعد والديك في شيء اليوم." },
+  show_kindness: { title: "كن لطيفاً", description: "قم بعمل لطيف لشخص آخر." },
+  give_charity: { title: "تصدّق", description: "قدّم صدقة ولو بشيء بسيط." },
 };
 
 export default function ChildDashboard({
@@ -68,6 +94,8 @@ export default function ChildDashboard({
   initialCompleted,
   totalTasks,
 }: Props) {
+  const { language } = useLanguage();
+  const ar = language === "ar";
   const [tasks, setTasks] = useState(initialTasks);
   const [stars, setStars] = useState(initialStars);
   const [completedToday, setCompletedToday] = useState(initialCompleted);
