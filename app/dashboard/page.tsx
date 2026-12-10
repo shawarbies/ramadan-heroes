@@ -21,18 +21,21 @@ export default async function Page({
 
   const [{ data: profile }, { data: family }, { data: children }] =
     await Promise.all([
-      s.from("parent_profiles")
+      s
+        .from("parent_profiles")
         .select("display_name")
         .eq("id", user.id)
         .maybeSingle(),
 
-      s.from("families")
+      s
+        .from("families")
         .select("id,name")
         .eq("created_by", user.id)
         .maybeSingle(),
 
-      s.from("child_profiles")
-        .select("id,display_name,birth_year,avatar,created_at")
+      s
+        .from("child_profiles")
+        .select("id,display_name,username,birth_year,avatar,created_at")
         .order("created_at"),
     ]);
 
@@ -43,6 +46,7 @@ export default async function Page({
           RAMADAN<br />
           <b>HEROES ✦</b>
         </div>
+
         <form action={logout}>
           <button className="secondary">Sign out</button>
         </form>
@@ -50,10 +54,12 @@ export default async function Page({
 
       <section className="hero">
         <small>PARENT SPACE</small>
+
         <h1>
           Assalamu Alaikum
           {profile?.display_name ? `, ${profile.display_name}` : ""}!
         </h1>
+
         <p>Set up your family and welcome your little heroes.</p>
         <span>🌙</span>
       </section>
@@ -64,6 +70,7 @@ export default async function Page({
       {!family ? (
         <section className="card">
           <h2>✨ Create your family space</h2>
+
           <form action={makeFamily}>
             <label>
               Family name
@@ -74,6 +81,7 @@ export default async function Page({
                 placeholder="My Family"
               />
             </label>
+
             <button>Create family</button>
           </form>
         </section>
@@ -82,22 +90,51 @@ export default async function Page({
           <section className="card">
             <small>YOUR FAMILY</small>
             <h2>{family.name}</h2>
+
             <p>
-              Add a profile for each child. PINs are private and stored as
-              salted hashes.
+              Add a profile for each child. Each child will have a unique
+              username and private six-digit PIN.
             </p>
+
             <Link href="/kids" className="journey-button">
-              🌟 Open Child Experience
+              🌟 Open Child Login
             </Link>
           </section>
 
           <section className="card">
             <h2>🌟 Add a little hero</h2>
+
             <form action={addChild} className="grid">
               <label>
                 Child's first name
-                <input name="name" required maxLength={40} />
+                <input
+                  name="name"
+                  required
+                  maxLength={40}
+                  placeholder="Sophia"
+                />
               </label>
+
+              <label>
+                Child's username
+                <input
+                  name="username"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={20}
+                  pattern="[a-zA-Z0-9_]{3,20}"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  placeholder="sophia"
+                />
+              </label>
+
+              <p className="tiny">
+                Usernames are unique across Ramadan Heroes. Use 3–20 letters,
+                numbers or underscores. Your child will use this username to
+                sign in independently.
+              </p>
 
               <label>
                 Birth year (optional)
@@ -130,12 +167,14 @@ export default async function Page({
                   pattern="[0-9]{6}"
                   minLength={6}
                   maxLength={6}
+                  autoComplete="new-password"
                   required
                 />
               </label>
 
               <button className="wide">Add child profile ✨</button>
             </form>
+
             <p className="tiny">
               Parents can reset a child's PIN. Never reuse a bank or device
               PIN.
@@ -151,6 +190,7 @@ export default async function Page({
                 <article key={c.id}>
                   <b>{c.avatar}</b>
                   <strong>{c.display_name}</strong>
+                  <small>@{c.username}</small>
                   <small>{c.birth_year || "Ramadan Hero"}</small>
                 </article>
               ))}
