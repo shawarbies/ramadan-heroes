@@ -4,6 +4,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 const COOKIE_NAME = "ramadan_child_session";
 
@@ -45,6 +46,7 @@ export async function verifyChildPin(fd: FormData) {
       )}`
     );
   }
+
   await supabase.auth.signOut();
 
   const jar = await cookies();
@@ -74,4 +76,89 @@ export async function childLogout() {
 
   jar.delete(COOKIE_NAME);
   redirect("/kids");
+}
+
+// =============================================
+// Complete a task for the currently signed-in child
+// =============================================
+
+type TaskCompletionResult = {
+  success: boolean;
+  message: string;
+  pointsAwarded: number;
+  totalStars: number;
+  completedToday: number;
+  totalToday: number;
+};
+
+export async function completeChildTask(
+  taskId: string
+): Promise<TaskCompletionResult> {
+  const failed: TaskCompletionResult = {
+    success: false,
+    message: "Something went wrong. Please try again.",
+    pointsAwarded: 0,
+    totalStars: 0,
+    completedToday: 0,
+    totalToday: 0,
+  };
+
+  // Validate the task ID format.
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!uuidPattern.test(taskId)) {
+    return {
+      ...failed,
+      message: "Invalid task.",
+    };
+  }
+
+  // Read the private child session cookie.
+  const jar = await cookies();
+  const token = jar.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      ...failed,
+      message: "Your session has expired. Please sign in again.",
+    };
+  }
+
+  // Supabase validates the token and identifies the child.
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc("complete_child_task", {
+    p_token: token,
+    p_task_id: taskId,
+  });
+
+  if (error) {
+    console.error("Task completion error:", error.message);
+
+    return {
+      ...failed,
+      message: "Unable to complete this task. Please try again.",
+    };
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+
+  if (!result) {
+    return {
+      ...failed,
+      message: "No task result was returned. Please try again.",
+    };
+  }
+
+  revalidatePath("/kids/home");
+
+  return {
+    success: Boolean(result.success),
+    message: result.message || "Task updated.",
+    pointsAwarded: Number(result.points_awarded || 0),
+    totalStars: Number(result.total_stars || 0),
+    completedToday: Number(result.completed_today || 0),
+    totalToday: Number(result.total_today || 0),
+  };
 }
