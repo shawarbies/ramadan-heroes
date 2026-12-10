@@ -45,6 +45,7 @@ export async function verifyChildPin(fd: FormData) {
       )}`
     );
   }
+  await supabase.auth.signOut();
 
   const jar = await cookies();
 
