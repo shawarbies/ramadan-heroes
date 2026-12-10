@@ -72,12 +72,23 @@ export default async function Page({
         <span>🌙</span>
       </section>
 
-      {p.error && <aside className="error">{p.error}</aside>}
-      {p.message && <aside>{p.message}</aside>}
+      {p.error && (
+        <aside className="error">
+          {ar ? "حدث خطأ. يرجى مراجعة البيانات والمحاولة مرة أخرى." : p.error}
+        </aside>
+      )}
+
+      {p.message && (
+        <aside>
+          {ar ? "تم تنفيذ العملية بنجاح." : p.message}
+        </aside>
+      )}
 
       {!family ? (
         <section className="card">
-          <h2>{ar ? "✨ أنشئ مساحة عائلتك" : "✨ Create your family space"}</h2>
+          <h2>
+            {ar ? "✨ أنشئ مساحة عائلتك" : "✨ Create your family space"}
+          </h2>
 
           <form action={makeFamily}>
             <label>
@@ -113,7 +124,9 @@ export default async function Page({
           </section>
 
           <section className="card">
-            <h2>{ar ? "🌟 أضف بطلاً صغيراً" : "🌟 Add a little hero"}</h2>
+            <h2>
+              {ar ? "🌟 أضف بطلاً صغيراً" : "🌟 Add a little hero"}
+            </h2>
 
             <form action={addChild} className="grid">
               <label>
@@ -122,7 +135,7 @@ export default async function Page({
                   name="name"
                   required
                   maxLength={40}
-                  placeholder="Sophia"
+                  placeholder={ar ? "اسم الطفل" : "Sophia"}
                 />
               </label>
 
@@ -197,6 +210,7 @@ export default async function Page({
 
           <section className="card">
             <small>{ar ? "أفراد العائلة" : "FAMILY MEMBERS"}</small>
+
             <h2>
               {ar ? "أبطالك الصغار" : "Your little heroes"} ({children?.length ?? 0})
             </h2>
