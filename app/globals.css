@@ -760,3 +760,203 @@
     border-radius: 22px;
   }
 }
+
+
+/* =========================================
+   RAMADAN HEROES — INTERACTIVE TASKS
+   ========================================= */
+
+.hero-tasks-page {
+  display: grid;
+  gap: 18px;
+}
+
+.hero-tasks-heading {
+  padding: 22px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 24px;
+  background: linear-gradient(130deg, #d8f2dc, #ffe7b9 55%, #f9d8e9);
+  color: #38275f;
+}
+
+.hero-tasks-heading h1 {
+  margin: 7px 0;
+  font-size: 29px;
+  font-weight: 900;
+}
+
+.hero-tasks-heading > p:last-child {
+  margin: 0;
+  color: #786b87;
+  font-size: 13px;
+}
+
+.hero-task-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hero-task-summary > div {
+  display: grid;
+  gap: 5px;
+  padding: 15px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 17px;
+  background: rgba(255,255,255,.1);
+}
+
+.hero-task-summary strong {
+  color: #ffdb78;
+  font-size: 22px;
+}
+
+.hero-task-summary small {
+  color: #e4def4;
+  font-size: 11px;
+}
+
+.hero-category-filter {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px 0 8px;
+  scrollbar-width: thin;
+}
+
+.hero-category-chip {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 30px;
+  background: rgba(255,255,255,.1);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hero-category-chip.selected {
+  border-color: #f6cf68;
+  background: #f6cf68;
+  color: #39265f;
+}
+
+.hero-task-notice {
+  padding: 14px 16px;
+  border: 1px solid rgba(255,220,130,.5);
+  border-radius: 15px;
+  background: rgba(255,220,130,.14);
+  color: #ffe7a6;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hero-task-group {
+  display: grid;
+  gap: 11px;
+}
+
+.hero-task-group h2 {
+  margin: 0;
+  color: #ffe2a0;
+  font-size: 18px;
+}
+
+.hero-task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.hero-task-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #eee3f7;
+  border-radius: 18px;
+  background: #fff8eb;
+  color: #38275f;
+  box-shadow: 0 5px 15px rgba(0,0,0,.12);
+}
+
+.hero-task-card.completed {
+  border-color: #9ddbb7;
+  background: #e5f6e9;
+}
+
+.hero-task-icon {
+  display: grid;
+  flex: 0 0 43px;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  border-radius: 14px;
+  background: #eee2fb;
+  font-size: 24px;
+}
+
+.hero-task-details {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hero-task-details strong {
+  font-size: 13px;
+}
+
+.hero-task-details small {
+  color: #887c91;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.hero-task-details b {
+  color: #a66d26;
+  font-size: 11px;
+}
+
+.hero-task-button {
+  flex-shrink: 0;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 20px;
+  background: #6336b2;
+  color: white;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.hero-task-button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.hero-task-button.done {
+  background: #3b9c68;
+  color: white;
+}
+
+@media (max-width: 380px) {
+  .hero-task-card {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .hero-task-icon {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+
+  .hero-task-button {
+    padding: 8px;
+    font-size: 10px;
+  }
+}
+
