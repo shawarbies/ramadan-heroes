@@ -25,18 +25,13 @@ export function useLanguage() {
 
 export default function LanguageProvider({
   children,
+  initialLanguage = "en",
 }: {
   children: ReactNode;
+  initialLanguage?: Language;
 }) {
-  const [language, setLanguageState] = useState<Language>("en");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("ramadan-language");
-
-    if (saved === "en" || saved === "ar") {
-      setLanguageState(saved);
-    }
-  }, []);
+  const [language, setLanguageState] =
+    useState<Language>(initialLanguage);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -44,8 +39,11 @@ export default function LanguageProvider({
   }, [language]);
 
   function setLanguage(next: Language) {
-    localStorage.setItem("ramadan-language", next);
     setLanguageState(next);
+    localStorage.setItem("ramadan-language", next);
+
+    document.cookie =
+      `ramadan_language=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
   }
 
   return (
