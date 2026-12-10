@@ -960,3 +960,165 @@
   }
 }
 
+
+/* =========================================
+   RAMADAN HEROES - MAIN WELCOME SCREEN
+========================================= */
+
+.welcome-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px;
+  background:
+    radial-gradient(circle at 15% 15%, #7354a8 0, transparent 28%),
+    radial-gradient(circle at 85% 80%, #176c83 0, transparent 30%),
+    linear-gradient(145deg, #101b3c, #24204f 55%, #171b3d);
+  color: #fff;
+}
+
+.welcome-panel {
+  width: 100%;
+  max-width: 650px;
+  padding: 36px 28px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 28px;
+  background: rgba(255,255,255,.075);
+  box-shadow: 0 24px 70px rgba(0,0,0,.25);
+  text-align: center;
+}
+
+.welcome-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 21px;
+  letter-spacing: 3px;
+  color: #f2d38c;
+  font-weight: 800;
+}
+
+.welcome-brand strong {
+  font-size: 29px;
+}
+
+.welcome-language {
+  margin: 30px 0;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.language-options {
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 30px;
+  background: rgba(0,0,0,.2);
+}
+
+.language-options button {
+  border: 0;
+  border-radius: 24px;
+  padding: 10px 22px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.language-options button.selected {
+  background: #e8bd67;
+  color: #292344;
+}
+
+.welcome-heading {
+  margin: 32px 0;
+}
+
+.welcome-heading h1 {
+  font-size: clamp(27px, 5vw, 39px);
+  margin: 12px 0;
+  line-height: 1.25;
+}
+
+.welcome-heading p:last-child {
+  color: #e1dcef;
+  line-height: 1.7;
+}
+
+.welcome-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.welcome-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 205px;
+  justify-content: center;
+  padding: 24px 14px;
+  border-radius: 22px;
+  color: #fff;
+  text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.welcome-choice:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(0,0,0,.2);
+}
+
+.parent-choice {
+  background: linear-gradient(145deg, #304d80, #26355e);
+  border: 1px solid rgba(255,255,255,.15);
+}
+
+.child-choice {
+  background: linear-gradient(145deg, #7955b5, #50377e);
+  border: 1px solid rgba(255,255,255,.15);
+}
+
+.welcome-icon {
+  font-size: 43px;
+}
+
+.welcome-choice strong {
+  font-size: 20px;
+}
+
+.welcome-choice small {
+  line-height: 1.5;
+  color: #f0eafc;
+}
+
+.welcome-arrow {
+  color: #f2d38c;
+  font-size: 22px;
+}
+
+.welcome-footer {
+  margin-top: 32px;
+  color: #f2d38c;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .welcome-panel {
+    padding: 28px 17px;
+  }
+
+  .welcome-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-choice {
+    min-height: 165px;
+  }
+}
+
