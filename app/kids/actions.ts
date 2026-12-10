@@ -11,13 +11,78 @@ const COOKIE_NAME = "ramadan_child_session";
 const value = (x: FormDataEntryValue | null) =>
   typeof x === "string" ? x.trim() : "";
 
+// =============================================
+// Independent child login: username + PIN
+// =============================================
+
+export async function loginChild(fd: FormData) {
+  const username = value(fd.get("username")).toLowerCase();
+  const pin = value(fd.get("pin"));
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    redirect(
+      "/kids?error=" +
+        encodeURIComponent("Please enter a valid username.")
+    );
+  }
+
+  if (!/^[0-9]{6}$/.test(pin)) {
+    redirect(
+      "/kids?error=" +
+        encodeURIComponent("Please enter your 6-digit PIN.")
+    );
+  }
+
+  const supabase = await createClient();
+
+  const { data: token, error } = await supabase.rpc(
+    "verify_child_login",
+    {
+      p_username: username,
+      p_pin: pin,
+    }
+  );
+
+  if (error) {
+    console.error("Child login error:", error.message);
+  }
+
+  if (error || typeof token !== "string" || !token) {
+    redirect(
+      "/kids?error=" +
+        encodeURIComponent(
+          "Username or PIN is incorrect, or login is temporarily unavailable. Please try again."
+        )
+    );
+  }
+
+  const jar = await cookies();
+
+  jar.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 60 * 60 * 12,
+  });
+
+  redirect("/kids/home");
+}
+
+// =============================================
+// Legacy parent-assisted PIN login
+// Kept to avoid breaking any existing references
+// =============================================
+
 export async function verifyChildPin(fd: FormData) {
   const childId = value(fd.get("childId"));
   const pin = value(fd.get("pin"));
 
   if (!childId || !/^[0-9]{6}$/.test(pin)) {
     redirect(
-      `/kids/pin?childId=${encodeURIComponent(childId)}&error=Enter%20a%20valid%206-digit%20PIN`
+      `/kids/pin?childId=${encodeURIComponent(
+        childId
+      )}&error=Enter%20a%20valid%206-digit%20PIN`
     );
   }
 
@@ -39,10 +104,10 @@ export async function verifyChildPin(fd: FormData) {
 
   if (error || !token) {
     redirect(
-      `/kids/pin?childId=${encodeURIComponent(childId)}&error=${encodeURIComponent(
-        error?.message?.includes("Too many")
-          ? "Too many attempts. Please try again later."
-          : "That PIN is not correct. Please try again."
+      `/kids/pin?childId=${encodeURIComponent(
+        childId
+      )}&error=${encodeURIComponent(
+        "That PIN is not correct. Please try again."
       )}`
     );
   }
@@ -62,6 +127,10 @@ export async function verifyChildPin(fd: FormData) {
   redirect("/kids/home");
 }
 
+// =============================================
+// Child logout
+// =============================================
+
 export async function childLogout() {
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
@@ -79,7 +148,7 @@ export async function childLogout() {
 }
 
 // =============================================
-// Complete a task for the currently signed-in child
+// Complete a task for the signed-in child
 // =============================================
 
 type TaskCompletionResult = {
@@ -103,7 +172,6 @@ export async function completeChildTask(
     totalToday: 0,
   };
 
-  // Validate the task ID format.
   const uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -114,7 +182,6 @@ export async function completeChildTask(
     };
   }
 
-  // Read the private child session cookie.
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
 
@@ -125,7 +192,6 @@ export async function completeChildTask(
     };
   }
 
-  // Supabase validates the token and identifies the child.
   const supabase = await createClient();
 
   const { data, error } = await supabase.rpc("complete_child_task", {
