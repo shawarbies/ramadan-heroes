@@ -424,3 +424,129 @@ export async function submitDailyChallengeAnswer(
     message: result.message,
   };
 }
+
+
+// =============================================
+// Child Rewards
+// =============================================
+
+export async function getChildRewardDashboard() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      rewards: [],
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "get_child_reward_dashboard",
+    {
+      p_token: token,
+    }
+  );
+
+  if (error) {
+    console.error("Child rewards dashboard error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load rewards.",
+      rewards: [],
+    };
+  }
+
+  const rewards = (data ?? []).map((r: any) => ({
+    rewardId: r.reward_id,
+    rewardKey: r.reward_key,
+    nameEn: r.name_en,
+    nameAr: r.name_ar,
+    descriptionEn: r.description_en,
+    descriptionAr: r.description_ar,
+    starsRequired: Number(r.stars_required),
+    icon: r.icon,
+    totalEarned: Number(r.total_earned),
+    totalSpent: Number(r.total_spent),
+    reservedStars: Number(r.reserved_stars),
+    availableStars: Number(r.available_stars),
+    canRedeem: Boolean(r.can_redeem),
+    pendingCount: Number(r.pending_count),
+  }));
+
+  return {
+    success: true,
+    message: "",
+    rewards,
+  };
+}
+
+export async function requestChildReward(rewardId: string) {
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!uuidPattern.test(rewardId)) {
+    return {
+      success: false,
+      message: "Invalid reward.",
+      availableStars: 0,
+    };
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      availableStars: 0,
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "request_child_reward",
+    {
+      p_token: token,
+      p_reward_id: rewardId,
+      p_child_gift_description: null,
+    }
+  );
+
+  if (error) {
+    console.error("Child reward request error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to submit reward request.",
+      availableStars: 0,
+    };
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+
+  if (!result) {
+    return {
+      success: false,
+      message: "No response received.",
+      availableStars: 0,
+    };
+  }
+
+  if (result.success) {
+    revalidatePath("/kids/home");
+  }
+
+  return {
+    success: Boolean(result.success),
+    message: result.message || "",
+    redemptionId: result.redemption_id,
+    availableStars: Number(result.available_stars || 0),
+  };
+}
