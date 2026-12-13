@@ -126,11 +126,11 @@ const taskTranslations: Record<
     title: "مساعدة الوالدين",
     description: "ساعد والديك في شيء اليوم.",
   },
-  show_kindness: {
+  kindness: {
     title: "كن لطيفاً",
     description: "قم بعمل لطيف لشخص آخر.",
   },
-  give_charity: {
+  charity: {
     title: "تصدّق",
     description: "قدّم صدقة ولو بشيء بسيط.",
   },
