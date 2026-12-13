@@ -23,7 +23,7 @@ export default async function Page({
 
   if (!user) redirect("/login");
 
-  const [{ data: profile }, { data: family }, { data: children }] =
+  const [{ data: profile }, { data: family }, childrenResult] =
     await Promise.all([
       s.from("parent_profiles")
         .select("display_name")
@@ -39,6 +39,14 @@ export default async function Page({
         .select("id,display_name,username,birth_year,avatar,created_at")
         .order("created_at"),
     ]);
+    const children = childrenResult.data;
+    
+    console.log("DASHBOARD CHILDREN CHECK:", {
+      userId: user.id,
+      familyId: family?.id,
+      childrenCount: children?.length,
+      childrenError: childrenResult.error,
+    });
 
   return (
     <main className="dash" dir={ar ? "rtl" : "ltr"}>
