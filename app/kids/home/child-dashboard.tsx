@@ -216,6 +216,13 @@ export default function ChildDashboard({
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [challengeSubmitting, setChallengeSubmitting] = useState(false);
 
+  const [rewards, setRewards] = useState<ChildReward[]>([]);
+  const [rewardsLoaded, setRewardsLoaded] = useState(false);
+  const [rewardsLoading, setRewardsLoading] = useState(false);
+  const [rewardsError, setRewardsError] = useState("");
+  const [availableStars, setAvailableStars] = useState(0);
+  const [rewardSubmitting, setRewardSubmitting] = useState(false);
+
   const firstName = child.display_name?.trim().split(" ")[0] || "Hero";
 
   const filteredTasks = tasks.filter(
