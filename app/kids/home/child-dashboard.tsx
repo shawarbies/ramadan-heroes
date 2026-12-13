@@ -330,6 +330,11 @@ export default function ChildDashboard({
     if (tabId === "ramadan") {
       loadDailyChallenge();
     }
+    
+    if (tabId === "rewards") {
+      loadChildRewards();
+    }
+
   }
 
   function handleComplete(task: Task) {
