@@ -42,6 +42,7 @@ const categories = [
   { id: "quran", label: "Quran", arLabel: "القرآن", icon: "📖" },
   { id: "dua_azkar", label: "Dua & Azkar", arLabel: "الدعاء والأذكار", icon: "🤲" },
   { id: "good_deeds", label: "Good Deeds", arLabel: "الأعمال الصالحة", icon: "❤️" },
+  { id: "ramadan", label: "Ramadan", arLabel: "رمضان", icon: "🌙" },
 ];
 
 const comingSoon: Record<
@@ -132,6 +133,10 @@ const taskTranslations: Record<
   give_charity: {
     title: "تصدّق",
     description: "قدّم صدقة ولو بشيء بسيط.",
+  },
+  fasting: {
+    title: "إكمال الصيام",
+    description: "أكمل صيامك حتى أذان المغرب.",
   },
 };
 
