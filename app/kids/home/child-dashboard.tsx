@@ -292,8 +292,8 @@ export default function ChildDashboard({
     });
   }
 
-  async function loadChildRewards() {
-    if (rewardsLoaded || rewardsLoading) return;
+  async function loadChildRewards(forceRefresh = false) {
+    if ((!forceRefresh && rewardsLoaded) || rewardsLoading) return;
 
     setRewardsLoading(true);
     setRewardsError("");
@@ -409,6 +409,11 @@ export default function ChildDashboard({
       setStars((current) => current + result.pointsAwarded);
       setCompletedToday(result.completedToday);
 
+      // Keep the Rewards balance synchronized when a task earns stars.
+      if (rewardsLoaded) {
+        await loadChildRewards(true);
+      }
+
       setNotice(
         ar
           ? `رائع! لقد حصلت على ${result.pointsAwarded} نجوم! ⭐`
@@ -468,6 +473,11 @@ export default function ChildDashboard({
 
         if (feedback.pointsAwarded > 0) {
           setStars(Number(result.totalStars));
+
+          // Keep the Rewards balance synchronized when a quiz earns stars.
+          if (rewardsLoaded) {
+            await loadChildRewards(true);
+          }
         }
       } catch {
         setSelectedOption(null);
