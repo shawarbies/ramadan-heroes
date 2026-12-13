@@ -58,6 +58,9 @@ export default async function ChildHome() {
     completed: task.completed,
   }));
 
+
+  console.log("TASKS:", JSON.stringify(tasks, null, 2));
+  
   const firstTask = taskData?.[0];
 
   const totalStars = Number(firstTask?.total_stars || 0);
