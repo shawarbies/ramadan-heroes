@@ -323,6 +323,50 @@ export default function ChildDashboard({
     }
   }
 
+  async function handleRequestReward(reward: ChildReward) {
+    if (!reward.canRedeem || rewardSubmitting) return;
+
+    setRewardSubmitting(true);
+    setRewardsError("");
+
+    try {
+      const result = await requestChildReward(reward.rewardId);
+
+      if (!result.success) {
+        setRewardsError(
+          result.message ||
+            (ar ? "تعذّر طلب المكافأة." : "Unable to request this reward.")
+        );
+        return;
+      }
+
+      const newBalance = Number(result.availableStars || 0);
+      setAvailableStars(newBalance);
+
+      setRewards((current) =>
+        current.map((item) => ({
+          ...item,
+          availableStars: newBalance,
+          pendingCount:
+            item.pendingCount + (item.rewardId === reward.rewardId ? 1 : 0),
+          canRedeem: newBalance >= item.starsRequired,
+        }))
+      );
+
+      setRewardsError(
+        ar
+          ? "🎉 تم إرسال طلب المكافأة إلى والديك بنجاح!"
+          : "🎉 Your reward request has been sent to your parents!"
+      );
+    } catch {
+      setRewardsError(
+        ar ? "حدث خطأ. حاول مرة أخرى." : "Something went wrong. Please try again."
+      );
+    } finally {
+      setRewardSubmitting(false);
+    }
+  }
+
   function openTab(tabId: string) {
     setActiveTab(tabId);
     setNotice("");
@@ -1081,10 +1125,110 @@ export default function ChildDashboard({
           </section>
         )}
 
-        {(activeTab === "rewards" || activeTab === "profile") && (
+        {activeTab === "rewards" && (
+          <section className="hero-tasks-page">
+            <div className="hero-tasks-heading">
+              <p className="hero-eyebrow">
+                {ar ? "مكافآت الأبطال" : "HERO REWARDS"}
+              </p>
+              <h1>{ar ? "مكافآتي 🎁" : "My Rewards 🎁"}</h1>
+              <p>
+                {ar
+                  ? "اجمع النجوم واختر المكافأة التي تحبها!"
+                  : "Collect stars and choose the rewards you love!"}
+              </p>
+            </div>
+
+            <div className="hero-task-summary">
+              <div>
+                <strong>⭐ {availableStars.toLocaleString()}</strong>
+                <small>{ar ? "النجوم المتاحة" : "Available stars"}</small>
+              </div>
+              <div>
+                <strong>{rewards.reduce((sum, item) => sum + item.pendingCount, 0)}</strong>
+                <small>{ar ? "طلبات قيد الانتظار" : "Pending requests"}</small>
+              </div>
+            </div>
+
+            {rewardsError && (
+              <div className="hero-task-notice" role="status">
+                {rewardsError}
+              </div>
+            )}
+
+            {rewardsLoading && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🎁</div>
+                <p>{ar ? "جارٍ تحميل المكافآت..." : "Loading your rewards..."}</p>
+              </div>
+            )}
+
+            {!rewardsLoading && rewards.length === 0 && rewardsLoaded && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🌟</div>
+                <h2>{ar ? "لا توجد مكافآت متاحة الآن" : "No rewards available yet"}</h2>
+                <p>
+                  {ar
+                    ? "عد لاحقاً لاكتشاف المكافآت الجديدة!"
+                    : "Come back later to discover new rewards!"}
+                </p>
+              </div>
+            )}
+
+            {!rewardsLoading && rewards.map((reward) => (
+              <article className="hero-task-card" key={reward.rewardId}>
+                <span className="hero-task-icon">{reward.icon}</span>
+
+                <div className="hero-task-details">
+                  <strong>{ar ? reward.nameAr : reward.nameEn}</strong>
+                  <small>
+                    {ar ? reward.descriptionAr : reward.descriptionEn}
+                  </small>
+                  <b>{reward.starsRequired.toLocaleString()} ⭐</b>
+                  {reward.pendingCount > 0 && (
+                    <small>
+                      {ar
+                        ? `${reward.pendingCount} طلب قيد الانتظار`
+                        : `${reward.pendingCount} pending request(s)`}
+                    </small>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="hero-task-button"
+                  disabled={!reward.canRedeem || rewardSubmitting}
+                  onClick={() => handleRequestReward(reward)}
+                >
+                  {rewardSubmitting
+                    ? "..."
+                    : reward.canRedeem
+                      ? ar ? "اطلب المكافأة" : "Redeem"
+                      : ar ? "نجوم غير كافية" : "Not enough stars"}
+                </button>
+              </article>
+            ))}
+
+            <p className="hero-demo-note">
+              {ar
+                ? "سيتم حجز النجوم عند إرسال الطلب. يراجع والداك الطلب، وتُخصم النجوم عند الموافقة فقط."
+                : "Stars are reserved when you submit a request. Your parents review it, and stars are spent only when they approve."}
+            </p>
+
+            <button
+              type="button"
+              className="hero-back-home"
+              onClick={() => setActiveTab("home")}
+            >
+              {ar ? "→ العودة للرئيسية" : "← Back to Home"}
+            </button>
+          </section>
+        )}
+
+        {activeTab === "profile" && (
           <section className="hero-coming-card">
             <div className="hero-coming-icon">
-              {comingSoon[activeTab].icon}
+              {comingSoon.profile.icon}
             </div>
 
             <p className="hero-eyebrow">
@@ -1092,15 +1236,13 @@ export default function ChildDashboard({
             </p>
 
             <h1>
-              {ar
-                ? comingSoon[activeTab].arTitle
-                : comingSoon[activeTab].title}
+              {ar ? comingSoon.profile.arTitle : comingSoon.profile.title}
             </h1>
 
             <p>
               {ar
-                ? comingSoon[activeTab].arDescription
-                : comingSoon[activeTab].description}
+                ? comingSoon.profile.arDescription
+                : comingSoon.profile.description}
             </p>
 
             <span className="hero-coming-label">
