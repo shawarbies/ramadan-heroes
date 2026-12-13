@@ -3,6 +3,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { revalidatePath } from "next/cache";
 
 const v = (x: FormDataEntryValue | null) =>
   typeof x === "string" ? x.trim() : "";
@@ -148,4 +150,112 @@ export async function addChild(fd: FormData) {
     "/dashboard?message=" +
       encodeURIComponent(`Child profile created. Username: ${username}`)
   );
+}
+
+export async function getParentRewardRedemptions() {
+  const s = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await s.auth.getUser();
+
+  if (authError || !user) {
+    return { success: false, message: "Not authenticated.", requests: [] };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "get_parent_reward_redemptions",
+    {
+      p_parent_id: user.id,
+    }
+  );
+
+  if (error) {
+    console.error("Get reward requests error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load reward requests.",
+      requests: [],
+    };
+  }
+
+  return {
+    success: true,
+    message: "",
+    requests: data ?? [],
+  };
+}
+
+export async function reviewRewardRequest(
+  redemptionId: string,
+  decision: "approved" | "declined",
+  parentMessage?: string
+) {
+  const s = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await s.auth.getUser();
+
+  if (authError || !user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  if (
+    !redemptionId ||
+    !["approved", "declined"].includes(decision)
+  ) {
+    return { success: false, message: "Invalid request." };
+  }
+
+  const message = (parentMessage ?? "").trim();
+
+  if (message.length > 500) {
+    return {
+      success: false,
+      message: "Message must be 500 characters or less.",
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "review_child_reward_redemption",
+    {
+      p_parent_id: user.id,
+      p_redemption_id: redemptionId,
+      p_decision: decision,
+      p_parent_message: message || null,
+    }
+  );
+
+  if (error) {
+    console.error("Review reward request error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to review reward request.",
+    };
+  }
+
+  const result = data?.[0];
+
+  if (!result?.success) {
+    return {
+      success: false,
+      message: result?.message ?? "Request could not be reviewed.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: true,
+    message: result.message,
+  };
 }
