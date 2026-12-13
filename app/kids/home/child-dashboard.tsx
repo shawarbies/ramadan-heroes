@@ -3,7 +3,12 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { childLogout, completeChildTask } from "../actions";
+import {
+  childLogout,
+  completeChildTask,
+  getDailyChallenge,
+  submitDailyChallengeAnswer,
+} from "../actions";
 import { useLanguage } from "@/app/language-provider";
 
 type Task = {
@@ -15,6 +20,29 @@ type Task = {
   icon: string;
   points: number;
   completed: boolean;
+};
+
+type ChallengeOption = {
+  id: "a" | "b" | "c" | "d";
+  en: string;
+  ar: string;
+};
+
+type ChallengeQuestion = {
+  questionId: string;
+  category: string;
+  questionEn: string;
+  questionAr: string;
+  options: ChallengeOption[];
+  alreadyAnswered: boolean;
+};
+
+type ChallengeFeedback = {
+  isCorrect: boolean;
+  pointsAwarded: number;
+  correctOption: string;
+  explanationEn: string;
+  explanationAr: string;
 };
 
 type Props = {
@@ -55,13 +83,6 @@ const comingSoon: Record<
     icon: string;
   }
 > = {
-  ramadan: {
-    title: "Ramadan Journey",
-    arTitle: "رحلتي الرمضانية",
-    description: "Your Ramadan calendar and daily challenges are coming soon.",
-    arDescription: "تقويم رمضان والتحديات اليومية قريباً.",
-    icon: "🌙",
-  },
   rewards: {
     title: "My Rewards",
     arTitle: "مكافآتي",
@@ -72,7 +93,8 @@ const comingSoon: Record<
   profile: {
     title: "My Hero Profile",
     arTitle: "ملف البطل الخاص بي",
-    description: "Your avatar, achievements and personal progress will appear here.",
+    description:
+      "Your avatar, achievements and personal progress will appear here.",
     arDescription: "ستظهر صورتك وإنجازاتك وتقدمك الشخصي هنا.",
     icon: "🦸",
   },
@@ -140,7 +162,8 @@ const taskTranslations: Record<
   },
   help_iftar: {
     title: "ساعد في تجهيز الإفطار",
-    description: "ساعد في تحضير أو تقديم وجبة الإفطار لعائلتك أو لشخص محتاج.",
+    description:
+      "ساعد في تحضير أو تقديم وجبة الإفطار لعائلتك أو لشخص محتاج.",
   },
 };
 
@@ -162,6 +185,18 @@ export default function ChildDashboard({
   const [notice, setNotice] = useState("");
   const [isPending, startTransition] = useTransition();
 
+  const [challengeQuestions, setChallengeQuestions] = useState<
+    ChallengeQuestion[]
+  >([]);
+  const [challengeDay, setChallengeDay] = useState<number | null>(null);
+  const [challengeLoaded, setChallengeLoaded] = useState(false);
+  const [challengeError, setChallengeError] = useState("");
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [challengeFeedback, setChallengeFeedback] =
+    useState<ChallengeFeedback | null>(null);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [challengeSubmitting, setChallengeSubmitting] = useState(false);
+
   const firstName = child.display_name?.trim().split(" ")[0] || "Hero";
 
   const filteredTasks = tasks.filter(
@@ -182,6 +217,63 @@ export default function ChildDashboard({
   const progress = totalTasks
     ? Math.round((completedToday / totalTasks) * 100)
     : 0;
+
+  const answeredQuestions = challengeQuestions.filter(
+    (question) => question.alreadyAnswered
+  ).length;
+
+  const currentQuestion = challengeQuestions[currentQuestionIndex];
+
+  const allQuestionsAnswered =
+    challengeLoaded &&
+    challengeQuestions.length > 0 &&
+    answeredQuestions === challengeQuestions.length;
+
+  function loadDailyChallenge() {
+    if (challengeLoaded || isPending) return;
+
+    setChallengeError("");
+
+    startTransition(async () => {
+      const result = await getDailyChallenge();
+
+      if (!result.success) {
+        setChallengeError(
+          result.message ||
+            (ar
+              ? "تعذّر تحميل التحدي اليومي."
+              : "Unable to load today's challenge.")
+        );
+        return;
+      }
+
+      const questions = result.questions as ChallengeQuestion[];
+
+      setChallengeQuestions(questions);
+      setChallengeDay(result.challengeDay);
+      setChallengeLoaded(true);
+
+      const firstUnanswered = questions.findIndex(
+        (question) => !question.alreadyAnswered
+      );
+
+      setCurrentQuestionIndex(
+        firstUnanswered === -1 ? 0 : firstUnanswered
+      );
+
+      setChallengeFeedback(null);
+      setSelectedOption(null);
+    });
+  }
+
+  function openTab(tabId: string) {
+    setActiveTab(tabId);
+    setNotice("");
+
+    if (tabId === "ramadan") {
+      loadDailyChallenge();
+    }
+  }
 
   function handleComplete(task: Task) {
     if (task.completed || isPending) return;
@@ -208,7 +300,7 @@ export default function ChildDashboard({
         )
       );
 
-      setStars(result.totalStars);
+      setStars((current) => current + result.pointsAwarded);
       setCompletedToday(result.completedToday);
 
       setNotice(
@@ -217,6 +309,95 @@ export default function ChildDashboard({
           : `Amazing! You earned ${result.pointsAwarded} stars! ⭐`
       );
     });
+  }
+
+  function handleSubmitAnswer(optionId: string) {
+    if (
+      !currentQuestion ||
+      challengeFeedback ||
+      challengeSubmitting ||
+      currentQuestion.alreadyAnswered
+    ) {
+      return;
+    }
+
+    setSelectedOption(optionId);
+    setChallengeSubmitting(true);
+
+    startTransition(async () => {
+      try {
+        const result = await submitDailyChallengeAnswer(
+          currentQuestion.questionId,
+          optionId
+        );
+
+        if (!result.success) {
+          setSelectedOption(null);
+          setChallengeError(
+            result.message ||
+              (ar
+                ? "تعذّر إرسال إجابتك. حاول مرة أخرى."
+                : "Unable to submit your answer. Please try again.")
+          );
+          return;
+        }
+
+        const feedback: ChallengeFeedback = {
+          isCorrect: Boolean(result.isCorrect),
+          pointsAwarded: Number(result.pointsAwarded || 0),
+          correctOption: result.correctOption || "",
+          explanationEn: result.explanationEn || "",
+          explanationAr: result.explanationAr || "",
+        };
+
+        setChallengeFeedback(feedback);
+
+        setChallengeQuestions((current) =>
+          current.map((question) =>
+            question.questionId === currentQuestion.questionId
+              ? { ...question, alreadyAnswered: true }
+              : question
+          )
+        );
+
+        if (feedback.pointsAwarded > 0) {
+          setStars(Number(result.totalStars));
+        }
+      } catch {
+        setSelectedOption(null);
+        setChallengeError(
+          ar
+            ? "حدث خطأ. يرجى المحاولة مرة أخرى."
+            : "Something went wrong. Please try again."
+        );
+      } finally {
+        setChallengeSubmitting(false);
+      }
+    });
+  }
+
+  function handleNextQuestion() {
+    setChallengeFeedback(null);
+    setSelectedOption(null);
+    setChallengeError("");
+
+    const nextUnanswered = challengeQuestions.findIndex(
+      (question, index) =>
+        index > currentQuestionIndex && !question.alreadyAnswered
+    );
+
+    if (nextUnanswered !== -1) {
+      setCurrentQuestionIndex(nextUnanswered);
+      return;
+    }
+
+    const earlierUnanswered = challengeQuestions.findIndex(
+      (question) => !question.alreadyAnswered
+    );
+
+    if (earlierUnanswered !== -1) {
+      setCurrentQuestionIndex(earlierUnanswered);
+    }
   }
 
   return (
@@ -267,7 +448,9 @@ export default function ChildDashboard({
 
                 <div className="hero-level-info">
                   <strong>
-                    {ar ? "المستوى 1 · البطل الصغير" : "Level 1 · Little Hero"}
+                    {ar
+                      ? "المستوى 1 · البطل الصغير"
+                      : "Level 1 · Little Hero"}
                   </strong>
 
                   <span>
@@ -343,7 +526,7 @@ export default function ChildDashboard({
 
               <button
                 className="hero-back-home"
-                onClick={() => setActiveTab("tasks")}
+                onClick={() => openTab("tasks")}
               >
                 {ar ? "اكتشف مهام اليوم ←" : "Explore Today's Tasks →"}
               </button>
@@ -512,7 +695,331 @@ export default function ChildDashboard({
           </section>
         )}
 
-        {activeTab !== "home" && activeTab !== "tasks" && (
+        {activeTab === "ramadan" && (
+          <section className="hero-tasks-page">
+            <div className="hero-tasks-heading">
+              <p className="hero-eyebrow">
+                {ar ? "تحدي الأبطال اليومي" : "THE DAILY HERO CHALLENGE"}
+              </p>
+
+              <h1>
+                {ar ? "🌙 التحدي الإسلامي اليومي" : "🌙 Islamic Daily Challenge"}
+              </h1>
+
+              <p>
+                {ar
+                  ? "اختبر معلوماتك الإسلامية واجمع النجوم!"
+                  : "Test your Islamic knowledge and earn stars!"}
+              </p>
+            </div>
+
+            {challengeDay !== null && (
+              <div className="hero-task-summary">
+                <div>
+                  <strong>
+                    {ar ? `اليوم ${challengeDay}` : `Day ${challengeDay}`}
+                  </strong>
+                  <small>
+                    {ar ? "من رحلة رمضان" : "of your Ramadan journey"}
+                  </small>
+                </div>
+
+                <div>
+                  <strong>
+                    {answeredQuestions} / {challengeQuestions.length}
+                  </strong>
+                  <small>
+                    {ar ? "أسئلة تمت الإجابة عنها" : "Questions answered"}
+                  </small>
+                </div>
+              </div>
+            )}
+
+            {challengeError && (
+              <div className="hero-task-notice" role="alert">
+                {challengeError}
+                <button
+                  type="button"
+                  className="hero-back-home"
+                  onClick={() => {
+                    setChallengeLoaded(false);
+                    setChallengeError("");
+                    loadDailyChallenge();
+                  }}
+                >
+                  {ar ? "حاول مرة أخرى" : "Try again"}
+                </button>
+              </div>
+            )}
+
+            {!challengeLoaded && !challengeError && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🌙</div>
+                <h2>
+                  {ar ? "استعد للتحدي!" : "Get ready for the challenge!"}
+                </h2>
+                <p>
+                  {ar
+                    ? "خمسة أسئلة جديدة في انتظارك. كل إجابة صحيحة تساوي 10 نجوم!"
+                    : "Five questions are waiting for you. Every correct answer earns 10 stars!"}
+                </p>
+                <button
+                  type="button"
+                  className="hero-back-home"
+                  disabled={isPending}
+                  onClick={loadDailyChallenge}
+                >
+                  {isPending
+                    ? "..."
+                    : ar
+                      ? "ابدأ التحدي"
+                      : "Start Challenge"}
+                </button>
+              </div>
+            )}
+
+            {challengeLoaded && challengeQuestions.length === 0 && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🌟</div>
+                <h2>
+                  {ar ? "لا توجد أسئلة متاحة" : "No questions available"}
+                </h2>
+                <p>
+                  {ar
+                    ? "لا توجد أسئلة لهذا اليوم حتى الآن. عد لاحقاً!"
+                    : "There are no questions available for this day yet. Come back later!"}
+                </p>
+              </div>
+            )}
+
+            {challengeLoaded && allQuestionsAnswered && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🏆</div>
+                <h2>
+                  {ar ? "أحسنت يا بطل!" : "Amazing work, Hero!"}
+                </h2>
+                <p>
+                  {ar
+                    ? "لقد أجبت عن جميع أسئلة تحدي اليوم. عد غداً لتحدٍ جديد!"
+                    : "You have answered all today's challenge questions. Come back tomorrow for a new challenge!"}
+                </p>
+                <div className="hero-task-summary">
+                  <div>
+                    <strong>⭐ {answeredQuestions}</strong>
+                    <small>
+                      {ar ? "أسئلة مكتملة" : "Questions completed"}
+                    </small>
+                  </div>
+                  <div>
+                    <strong>{challengeQuestions.length * 10}</strong>
+                    <small>
+                      {ar ? "أقصى نجوم ممكنة" : "Maximum possible stars"}
+                    </small>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {challengeLoaded &&
+              currentQuestion &&
+              !allQuestionsAnswered && (
+                <div className="hero-today-card">
+                  <div className="hero-section-heading">
+                    <div>
+                      <p className="hero-eyebrow">
+                        {ar ? "السؤال" : "QUESTION"}
+                      </p>
+                      <h2>
+                        {ar
+                          ? `السؤال ${currentQuestionIndex + 1} من ${challengeQuestions.length}`
+                          : `Question ${currentQuestionIndex + 1} of ${challengeQuestions.length}`}
+                      </h2>
+                    </div>
+                    <span className="hero-progress-count">⭐ +10</span>
+                  </div>
+
+                  <div className="hero-progress-track hero-today-track">
+                    <div
+                      className="hero-progress-fill"
+                      style={{
+                        width: `${
+                          (answeredQuestions / challengeQuestions.length) *
+                          100
+                        }%`,
+                      }}
+                    />
+                  </div>
+
+                  <h2
+                    style={{
+                      marginTop: "24px",
+                      marginBottom: "20px",
+                      lineHeight: 1.6,
+                      textAlign: ar ? "right" : "left",
+                    }}
+                    dir={ar ? "rtl" : "ltr"}
+                  >
+                    {ar
+                      ? currentQuestion.questionAr
+                      : currentQuestion.questionEn}
+                  </h2>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gap: "12px",
+                    }}
+                  >
+                    {currentQuestion.options.map((option) => {
+                      const isSelected = selectedOption === option.id;
+                      const isCorrectAnswer =
+                        challengeFeedback?.correctOption === option.id;
+
+                      let background = "rgba(255,255,255,0.75)";
+                      let border = "1px solid rgba(120,100,160,0.2)";
+
+                      if (challengeFeedback && isCorrectAnswer) {
+                        background = "rgba(34,197,94,0.15)";
+                        border = "2px solid #22c55e";
+                      } else if (
+                        challengeFeedback &&
+                        isSelected &&
+                        !challengeFeedback.isCorrect
+                      ) {
+                        background = "rgba(239,68,68,0.12)";
+                        border = "2px solid #ef4444";
+                      } else if (isSelected && !challengeFeedback) {
+                        background = "rgba(139,92,246,0.12)";
+                        border = "2px solid #8b5cf6";
+                      }
+
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          disabled={
+                            Boolean(challengeFeedback) ||
+                            challengeSubmitting ||
+                            currentQuestion.alreadyAnswered
+                          }
+                          onClick={() => handleSubmitAnswer(option.id)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "12px",
+                            width: "100%",
+                            padding: "16px",
+                            borderRadius: "16px",
+                            border,
+                            background,
+                            cursor:
+                              challengeFeedback || challengeSubmitting
+                                ? "default"
+                                : "pointer",
+                            textAlign: ar ? "right" : "left",
+                            color: "inherit",
+                            font: "inherit",
+                            opacity: challengeSubmitting && isSelected ? 0.7 : 1,
+                          }}
+                          dir={ar ? "rtl" : "ltr"}
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minWidth: "32px",
+                              height: "32px",
+                              borderRadius: "50%",
+                              background: "rgba(139,92,246,0.12)",
+                              fontWeight: 700,
+                            }}
+                          >
+                            {option.id.toUpperCase()}
+                          </span>
+
+                          <span style={{ flex: 1 }}>
+                            {ar ? option.ar : option.en}
+                          </span>
+
+                          {challengeFeedback && isCorrectAnswer && (
+                            <span>✅</span>
+                          )}
+
+                          {challengeFeedback &&
+                            isSelected &&
+                            !challengeFeedback.isCorrect && <span>❌</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {challengeSubmitting && (
+                    <p className="hero-muted" role="status">
+                      {ar ? "جارٍ التحقق من إجابتك..." : "Checking your answer..."}
+                    </p>
+                  )}
+
+                  {challengeFeedback && (
+                    <div
+                      className="hero-task-notice"
+                      role="status"
+                      style={{
+                        marginTop: "20px",
+                        padding: "18px",
+                      }}
+                    >
+                      <h3>
+                        {challengeFeedback.isCorrect
+                          ? ar
+                            ? "🎉 إجابة صحيحة! أحسنت!"
+                            : "🎉 Correct answer! Well done!"
+                          : ar
+                            ? "لا بأس! حاول في السؤال القادم."
+                            : "That's okay! Try the next question."}
+                      </h3>
+
+                      {challengeFeedback.isCorrect && (
+                        <p>
+                          +{challengeFeedback.pointsAwarded} ⭐
+                        </p>
+                      )}
+
+                      <p style={{ lineHeight: 1.7 }}>
+                        {ar
+                          ? challengeFeedback.explanationAr
+                          : challengeFeedback.explanationEn}
+                      </p>
+
+                      <button
+                        type="button"
+                        className="hero-back-home"
+                        onClick={handleNextQuestion}
+                      >
+                        {ar ? "السؤال التالي ←" : "Next Question →"}
+                      </button>
+                    </div>
+                  )}
+
+                  {!challengeFeedback && currentQuestion.alreadyAnswered && (
+                    <p className="hero-muted">
+                      {ar
+                        ? "لقد أجبت عن هذا السؤال من قبل."
+                        : "You have already answered this question."}
+                    </p>
+                  )}
+                </div>
+              )}
+
+            <p className="hero-demo-note">
+              {ar
+                ? "كل إجابة صحيحة تمنحك 10 نجوم. يمكنك الإجابة عن كل سؤال مرة واحدة فقط."
+                : "Each correct answer earns 10 stars. You can answer each question only once."}
+            </p>
+          </section>
+        )}
+
+        {(activeTab === "rewards" || activeTab === "profile") && (
           <section className="hero-coming-card">
             <div className="hero-coming-icon">
               {comingSoon[activeTab].icon}
@@ -555,10 +1062,7 @@ export default function ChildDashboard({
             <button
               key={tab.id}
               type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                setNotice("");
-              }}
+              onClick={() => openTab(tab.id)}
               className={`hero-nav-item ${
                 activeTab === tab.id ? "active" : ""
               }`}
