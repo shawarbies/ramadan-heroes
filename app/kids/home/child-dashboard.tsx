@@ -38,11 +38,11 @@ const tabs = [
 
 const categories = [
   { id: "all", label: "All Tasks", arLabel: "كل المهام", icon: "✨" },
+  { id: "ramadan", label: "Ramadan", arLabel: "رمضان", icon: "🌙" },
   { id: "prayers", label: "Prayers", arLabel: "الصلوات", icon: "🕌" },
   { id: "quran", label: "Quran", arLabel: "القرآن", icon: "📖" },
   { id: "dua_azkar", label: "Dua & Azkar", arLabel: "الدعاء والأذكار", icon: "🤲" },
   { id: "good_deeds", label: "Good Deeds", arLabel: "الأعمال الصالحة", icon: "❤️" },
-  { id: "ramadan", label: "Ramadan", arLabel: "رمضان", icon: "🌙" },
 ];
 
 const comingSoon: Record<
