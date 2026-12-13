@@ -138,6 +138,10 @@ const taskTranslations: Record<
     title: "إكمال الصيام",
     description: "أكمل صيامك حتى أذان المغرب.",
   },
+  help_iftar: {
+    title: "ساعد في تجهيز الإفطار",
+    description: "ساعد في تحضير أو تقديم وجبة الإفطار لعائلتك أو لشخص محتاج.",
+  },
 };
 
 export default function ChildDashboard({
