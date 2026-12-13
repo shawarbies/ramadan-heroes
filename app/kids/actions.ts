@@ -1,12 +1,63 @@
 
 "use server";
 
+import { createAdminClient } from "@/lib/supabase/admin";
+import { RAMADAN_CONFIG } from "@/lib/ramadan-config";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 const COOKIE_NAME = "ramadan_child_session";
+
+function getActiveChallengeDay(): number | null {
+  if (RAMADAN_CONFIG.testingMode) {
+    const day = RAMADAN_CONFIG.testDay;
+
+    return Number.isInteger(day) && day >= 1 && day <= 30
+      ? day
+      : null;
+  }
+
+  const startDate = RAMADAN_CONFIG.startDate;
+
+  if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    return null;
+  }
+
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+
+  if (
+    Number.isNaN(start.getTime()) ||
+    start.toISOString().slice(0, 10) !== startDate
+  ) {
+    return null;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const getPart = (type: string) =>
+    parts.find((part) => part.type === type)?.value || "";
+
+  const today = new Date(
+    `${getPart("year")}-${getPart("month")}-${getPart("day")}T00:00:00.000Z`
+  );
+
+  const elapsedDays = Math.floor(
+    (today.getTime() - start.getTime()) / 86400000
+  );
+
+  const challengeDay = elapsedDays + 1;
+
+  return challengeDay >= 1 && challengeDay <= 30
+    ? challengeDay
+    : null;
+}
 
 const value = (x: FormDataEntryValue | null) =>
   typeof x === "string" ? x.trim() : "";
@@ -226,5 +277,150 @@ export async function completeChildTask(
     totalStars: Number(result.total_stars || 0),
     completedToday: Number(result.completed_today || 0),
     totalToday: Number(result.total_today || 0),
+  };
+}
+
+export async function getDailyChallenge() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      challengeDay: null,
+      questions: [],
+    };
+  }
+
+  const challengeDay = getActiveChallengeDay();
+
+  if (!challengeDay) {
+    return {
+      success: false,
+      message: "There is no active challenge today.",
+      challengeDay: null,
+      questions: [],
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc("get_child_daily_challenge", {
+    p_token: token,
+    p_challenge_day: challengeDay,
+  });
+
+  if (error) {
+    console.error("Daily challenge error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load today's challenge.",
+      challengeDay,
+      questions: [],
+    };
+  }
+
+  const questions = (data ?? []).map((q: any) => ({
+    questionId: q.question_id,
+    category: q.category,
+    questionEn: q.question_en,
+    questionAr: q.question_ar,
+    options: [
+      { id: "a", en: q.option_a_en, ar: q.option_a_ar },
+      { id: "b", en: q.option_b_en, ar: q.option_b_ar },
+      { id: "c", en: q.option_c_en, ar: q.option_c_ar },
+      { id: "d", en: q.option_d_en, ar: q.option_d_ar },
+    ],
+    alreadyAnswered: q.already_answered,
+  }));
+
+  return {
+    success: true,
+    message: "",
+    challengeDay,
+    questions,
+  };
+}
+
+export async function submitDailyChallengeAnswer(
+  questionId: string,
+  selectedOption: string
+) {
+  const validOptions = ["a", "b", "c", "d"];
+
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      questionId
+    ) ||
+    !validOptions.includes(selectedOption)
+  ) {
+    return {
+      success: false,
+      message: "Invalid answer.",
+    };
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+    };
+  }
+
+  const challengeDay = getActiveChallengeDay();
+
+  if (!challengeDay) {
+    return {
+      success: false,
+      message: "There is no active challenge today.",
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "submit_child_daily_challenge_answer",
+    {
+      p_token: token,
+      p_question_id: questionId,
+      p_selected_option: selectedOption,
+      p_challenge_day: challengeDay,
+    }
+  );
+
+  if (error) {
+    console.error("Submit challenge answer error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to submit your answer.",
+    };
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+
+  if (!result) {
+    return {
+      success: false,
+      message: "No response received.",
+    };
+  }
+
+  revalidatePath("/kids/home");
+
+  return {
+    success: result.success,
+    isCorrect: result.is_correct,
+    pointsAwarded: result.points_awarded,
+    totalStars: result.total_stars,
+    correctOption: result.correct_option,
+    explanationEn: result.explanation_en,
+    explanationAr: result.explanation_ar,
+    message: result.message,
   };
 }
