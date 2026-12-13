@@ -8,6 +8,8 @@ import {
   completeChildTask,
   getDailyChallenge,
   submitDailyChallengeAnswer,
+  getChildRewardDashboard,
+  requestChildReward,
 } from "../actions";
 import { useLanguage } from "@/app/language-provider";
 
