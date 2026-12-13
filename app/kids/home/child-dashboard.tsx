@@ -47,6 +47,23 @@ type ChallengeFeedback = {
   explanationAr: string;
 };
 
+type ChildReward = {
+  rewardId: string;
+  rewardKey: string;
+  nameEn: string;
+  nameAr: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  starsRequired: number;
+  icon: string;
+  totalEarned: number;
+  totalSpent: number;
+  reservedStars: number;
+  availableStars: number;
+  canRedeem: boolean;
+  pendingCount: number;
+};
+
 type Props = {
   child: {
     display_name: string;
