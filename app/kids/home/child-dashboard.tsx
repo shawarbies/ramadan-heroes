@@ -292,6 +292,37 @@ export default function ChildDashboard({
     });
   }
 
+  async function loadChildRewards() {
+    if (rewardsLoaded || rewardsLoading) return;
+
+    setRewardsLoading(true);
+    setRewardsError("");
+
+    try {
+      const result = await getChildRewardDashboard();
+
+      if (!result.success) {
+        setRewardsError(
+          result.message ||
+            (ar ? "تعذّر تحميل المكافآت." : "Unable to load rewards.")
+        );
+        return;
+      }
+
+      const loadedRewards = result.rewards as ChildReward[];
+
+      setRewards(loadedRewards);
+      setAvailableStars(loadedRewards[0]?.availableStars ?? 0);
+      setRewardsLoaded(true);
+    } catch {
+      setRewardsError(
+        ar ? "حدث خطأ أثناء تحميل المكافآت." : "Something went wrong while loading rewards."
+      );
+    } finally {
+      setRewardsLoading(false);
+    }
+  }
+
   function openTab(tabId: string) {
     setActiveTab(tabId);
     setNotice("");
