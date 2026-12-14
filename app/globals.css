@@ -1122,3 +1122,18 @@
   }
 }
 
+/* Quiz answer feedback */
+.hero-today-card .hero-task-notice {
+  background: #fff0cf;
+  border: 1px solid #edcf8b;
+  color: #49346f;
+}
+
+.hero-today-card .hero-task-notice h3 {
+  color: #237a3b;
+}
+
+.hero-today-card .hero-task-notice p {
+  color: #59452f;
+  font-weight: 600;
+}
