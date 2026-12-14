@@ -550,3 +550,124 @@ export async function requestChildReward(rewardId: string) {
     availableStars: Number(result.available_stars || 0),
   };
 }
+
+
+// =============================================
+// Child Profile
+// =============================================
+
+export async function getChildProfileDashboard() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      profile: null,
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "get_child_profile_dashboard",
+    { p_token: token }
+  );
+
+  if (error) {
+    console.error("Child profile dashboard error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load your profile.",
+      profile: null,
+    };
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+
+  if (!result) {
+    return {
+      success: false,
+      message: "Profile not found.",
+      profile: null,
+    };
+  }
+
+  return {
+    success: true,
+    message: "",
+    profile: {
+      displayName: result.display_name,
+      avatar: result.avatar,
+      createdAt: result.created_at,
+      tasksCompleted: Number(result.tasks_completed || 0),
+      taskStars: Number(result.task_stars || 0),
+      quizQuestionsAnswered: Number(result.quiz_questions_answered || 0),
+      correctAnswers: Number(result.correct_answers || 0),
+      quizStars: Number(result.quiz_stars || 0),
+      totalActivities: Number(result.total_activities || 0),
+      activeDays: Number(result.active_days || 0),
+      totalEarned: Number(result.total_earned || 0),
+    },
+  };
+}
+
+export async function updateChildAvatar(avatar: string) {
+  const validAvatars = [
+    "hero-01",
+    "hero-02",
+    "hero-03",
+    "hero-04",
+    "hero-05",
+    "hero-06",
+    "hero-07",
+    "hero-08",
+    "hero-09",
+    "hero-10",
+  ];
+
+  if (!validAvatars.includes(avatar)) {
+    return {
+      success: false,
+      message: "Invalid avatar selection.",
+    };
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "update_child_avatar",
+    {
+      p_token: token,
+      p_avatar: avatar,
+    }
+  );
+
+  if (error || data !== true) {
+    console.error("Child avatar update error:", error?.message);
+
+    return {
+      success: false,
+      message: "Unable to update your avatar. Please try again.",
+    };
+  }
+
+  revalidatePath("/kids/home");
+
+  return {
+    success: true,
+    message: "Avatar updated successfully.",
+  };
+}

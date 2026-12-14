@@ -10,6 +10,8 @@ import {
   submitDailyChallengeAnswer,
   getChildRewardDashboard,
   requestChildReward,
+  getChildProfileDashboard,
+  updateChildAvatar,
 } from "../actions";
 import { useLanguage } from "@/app/language-provider";
 import HeroAvatar from "@/components/hero-avatar";
@@ -65,6 +67,20 @@ type ChildReward = {
   pendingCount: number;
 };
 
+type ChildProfile = {
+  displayName: string;
+  avatar: string;
+  createdAt: string;
+  tasksCompleted: number;
+  taskStars: number;
+  quizQuestionsAnswered: number;
+  correctAnswers: number;
+  quizStars: number;
+  totalActivities: number;
+  activeDays: number;
+  totalEarned: number;
+};
+
 type Props = {
   child: {
     display_name: string;
@@ -92,33 +108,6 @@ const categories = [
   { id: "dua_azkar", label: "Dua & Azkar", arLabel: "الدعاء والأذكار", icon: "🤲" },
   { id: "good_deeds", label: "Good Deeds", arLabel: "الأعمال الصالحة", icon: "❤️" },
 ];
-
-const comingSoon: Record<
-  string,
-  {
-    title: string;
-    arTitle: string;
-    description: string;
-    arDescription: string;
-    icon: string;
-  }
-> = {
-  rewards: {
-    title: "My Rewards",
-    arTitle: "مكافآتي",
-    description: "Collect stars and exchange them for exciting rewards.",
-    arDescription: "اجمع النجوم واستبدلها بمكافآت رائعة.",
-    icon: "🏆",
-  },
-  profile: {
-    title: "My Hero Profile",
-    arTitle: "ملف البطل الخاص بي",
-    description:
-      "Your avatar, achievements and personal progress will appear here.",
-    arDescription: "ستظهر صورتك وإنجازاتك وتقدمك الشخصي هنا.",
-    icon: "🦸",
-  },
-};
 
 const taskTranslations: Record<
   string,
@@ -224,6 +213,16 @@ export default function ChildDashboard({
   const [availableStars, setAvailableStars] = useState(0);
   const [rewardSubmitting, setRewardSubmitting] = useState(false);
 
+  const [profile, setProfile] = useState<ChildProfile | null>(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [avatarSubmitting, setAvatarSubmitting] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [selectedAvatar, setSelectedAvatar] = useState(child.avatar);
+  const [currentAvatar, setCurrentAvatar] = useState(child.avatar);
+  const [profileNotice, setProfileNotice] = useState("");
+
   const firstName = child.display_name?.trim().split(" ")[0] || "Hero";
 
   const filteredTasks = tasks.filter(
@@ -324,6 +323,75 @@ export default function ChildDashboard({
     }
   }
 
+  async function loadChildProfile(forceRefresh = false) {
+    if ((!forceRefresh && profileLoaded) || profileLoading) return;
+
+    setProfileLoading(true);
+    setProfileError("");
+
+    try {
+      const result = await getChildProfileDashboard();
+
+      if (!result.success || !result.profile) {
+        setProfileError(
+          result.message ||
+            (ar ? "تعذّر تحميل ملفك الشخصي." : "Unable to load your profile.")
+        );
+        return;
+      }
+
+      const loadedProfile = result.profile as ChildProfile;
+      setProfile(loadedProfile);
+      setSelectedAvatar(loadedProfile.avatar);
+      setCurrentAvatar(loadedProfile.avatar);
+      setProfileLoaded(true);
+    } catch {
+      setProfileError(
+        ar ? "حدث خطأ أثناء تحميل ملفك الشخصي." : "Something went wrong while loading your profile."
+      );
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  async function handleSaveAvatar() {
+    if (!selectedAvatar || selectedAvatar === currentAvatar || avatarSubmitting) {
+      setAvatarPickerOpen(false);
+      return;
+    }
+
+    setAvatarSubmitting(true);
+    setProfileNotice("");
+    setProfileError("");
+
+    try {
+      const result = await updateChildAvatar(selectedAvatar);
+
+      if (!result.success) {
+        setProfileError(
+          result.message ||
+            (ar ? "تعذّر تحديث الصورة. حاول مرة أخرى." : "Unable to update your avatar. Please try again.")
+        );
+        return;
+      }
+
+      setCurrentAvatar(selectedAvatar);
+      setProfile((current) =>
+        current ? { ...current, avatar: selectedAvatar } : current
+      );
+      setAvatarPickerOpen(false);
+      setProfileNotice(
+        ar ? "🎉 تم تحديث بطلك بنجاح!" : "🎉 Your hero avatar has been updated!"
+      );
+    } catch {
+      setProfileError(
+        ar ? "حدث خطأ أثناء تحديث الصورة." : "Something went wrong while updating your avatar."
+      );
+    } finally {
+      setAvatarSubmitting(false);
+    }
+  }
+
   // Load the spendable balance on the Home screen as soon as the dashboard opens.
   useEffect(() => {
     void loadChildRewards();
@@ -385,6 +453,9 @@ export default function ChildDashboard({
       loadChildRewards();
     }
 
+    if (tabId === "profile") {
+      loadChildProfile();
+    }
   }
 
   function handleComplete(task: Task) {
@@ -418,6 +489,9 @@ export default function ChildDashboard({
       // Keep the Rewards balance synchronized when a task earns stars.
       if (rewardsLoaded) {
         await loadChildRewards(true);
+      }
+      if (profileLoaded) {
+        await loadChildProfile(true);
       }
 
       setNotice(
@@ -483,6 +557,9 @@ export default function ChildDashboard({
           // Keep the Rewards balance synchronized when a quiz earns stars.
           if (rewardsLoaded) {
             await loadChildRewards(true);
+          }
+          if (profileLoaded) {
+            await loadChildProfile(true);
           }
         }
       } catch {
@@ -591,7 +668,7 @@ export default function ChildDashboard({
           <>
             <section className="hero-home-welcome">
               <div className="hero-welcome-top">
-                <HeroAvatar avatar={child.avatar} size={76} />
+                <HeroAvatar avatar={currentAvatar} size={76} />
 
                 <div>
                   <p className="hero-eyebrow">
@@ -1287,30 +1364,256 @@ export default function ChildDashboard({
         )}
 
         {activeTab === "profile" && (
-          <section className="hero-coming-card">
-            <div className="hero-coming-icon">
-              {comingSoon.profile.icon}
+          <section className="hero-tasks-page" dir={ar ? "rtl" : "ltr"}>
+            <div className="hero-tasks-heading">
+              <p className="hero-eyebrow">
+                {ar ? "مغامرتك الرمضانية" : "YOUR RAMADAN ADVENTURE"}
+              </p>
+              <h1>{ar ? "ملف بطلي 🦸" : "My Hero Profile 🦸"}</h1>
+              <p>
+                {ar
+                  ? "اكتشف إنجازاتك واستمر في التألق!"
+                  : "Celebrate your achievements and keep shining!"}
+              </p>
             </div>
 
-            <p className="hero-eyebrow">
-              {ar ? "مغامرتك الرمضانية" : "YOUR RAMADAN ADVENTURE"}
-            </p>
+            {profileError && (
+              <div className="hero-task-notice" role="alert">
+                {profileError}
+                <button
+                  type="button"
+                  className="hero-back-home"
+                  onClick={() => loadChildProfile(true)}
+                  disabled={profileLoading}
+                >
+                  {ar ? "حاول مرة أخرى" : "Try again"}
+                </button>
+              </div>
+            )}
 
-            <h1>
-              {ar ? comingSoon.profile.arTitle : comingSoon.profile.title}
-            </h1>
+            {profileNotice && (
+              <div className="hero-task-notice" role="status">
+                {profileNotice}
+              </div>
+            )}
 
-            <p>
-              {ar
-                ? comingSoon.profile.arDescription
-                : comingSoon.profile.description}
-            </p>
+            {profileLoading && !profile && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🌙</div>
+                <p>{ar ? "جارٍ تحميل ملفك الشخصي..." : "Loading your hero profile..."}</p>
+              </div>
+            )}
 
-            <span className="hero-coming-label">
-              ✨ {ar ? "قريباً" : "COMING SOON"} ✨
-            </span>
+            {profile && (
+              <>
+                <section
+                  className="hero-home-welcome"
+                  style={{ textAlign: "center", padding: "24px 18px" }}
+                >
+                  <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+                    <HeroAvatar avatar={currentAvatar} size={112} />
+                  </div>
+                  <p className="hero-eyebrow">
+                    {ar ? "بطل رمضان" : "RAMADAN HERO"}
+                  </p>
+                  <h2 style={{ margin: "6px 0", fontSize: "1.7rem" }}>
+                    {profile.displayName} 🌟
+                  </h2>
+                  <p className="hero-muted">
+                    {ar ? "واصل رحلتك واجمع الإنجازات!" : "Keep going and collect amazing achievements!"}
+                  </p>
+                  <div style={{ maxWidth: 360, margin: "18px auto 4px", textAlign: ar ? "right" : "left" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 8, fontWeight: 800 }}>
+                      <span>{ar ? `المستوى ${Math.floor(profile.totalEarned / 1000) + 1}` : `Level ${Math.floor(profile.totalEarned / 1000) + 1}`}</span>
+                      <span>{profile.totalEarned % 1000} / 1,000 ⭐</span>
+                    </div>
+                    <div className="hero-progress-track">
+                      <div
+                        className="hero-progress-fill"
+                        style={{ width: `${(profile.totalEarned % 1000) / 10}%` }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hero-back-home"
+                    onClick={() => {
+                      setSelectedAvatar(currentAvatar);
+                      setAvatarPickerOpen((open) => !open);
+                    }}
+                  >
+                    {avatarPickerOpen
+                      ? ar ? "إغلاق اختيار الصورة" : "Close avatar picker"
+                      : ar ? "🎨 غيّر بطلك" : "🎨 Change my avatar"}
+                  </button>
+                </section>
+
+                {avatarPickerOpen && (
+                  <section className="hero-today-card">
+                    <h2>{ar ? "اختر بطلك المفضل" : "Choose your hero"}</h2>
+                    <p className="hero-muted">
+                      {ar ? "اختر الشخصية التي تمثلك." : "Pick the character that represents you."}
+                    </p>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                        gap: 10,
+                        marginTop: 16,
+                      }}
+                    >
+                      {Array.from({ length: 10 }, (_, index) => {
+                        const avatarId = `hero-${String(index + 1).padStart(2, "0")}`;
+                        const selected = selectedAvatar === avatarId;
+                        return (
+                          <button
+                            key={avatarId}
+                            type="button"
+                            aria-label={`${ar ? "اختر الشخصية" : "Select character"} ${index + 1}`}
+                            aria-pressed={selected}
+                            onClick={() => setSelectedAvatar(avatarId)}
+                            style={{
+                              position: "relative",
+                              aspectRatio: "1 / 1",
+                              padding: 4,
+                              borderRadius: 18,
+                              border: selected ? "3px solid #8b45d6" : "2px solid #eadcf7",
+                              background: "#fff7fd",
+                              boxShadow: selected ? "0 0 0 3px #8b45d622" : "none",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <HeroAvatar avatar={avatarId} size={68} />
+                            {selected && (
+                              <span
+                                style={{
+                                  position: "absolute",
+                                  top: 3,
+                                  right: 3,
+                                  width: 23,
+                                  height: 23,
+                                  borderRadius: "50%",
+                                  display: "grid",
+                                  placeItems: "center",
+                                  color: "white",
+                                  background: "#7c3fc2",
+                                  border: "2px solid white",
+                                  fontWeight: 800,
+                                }}
+                              >
+                                ✓
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+                      <button
+                        type="button"
+                        className="hero-task-button"
+                        disabled={avatarSubmitting || selectedAvatar === currentAvatar}
+                        onClick={handleSaveAvatar}
+                      >
+                        {avatarSubmitting
+                          ? "..."
+                          : ar ? "حفظ الصورة" : "Save avatar"}
+                      </button>
+                      <button
+                        type="button"
+                        className="hero-back-home"
+                        disabled={avatarSubmitting}
+                        onClick={() => {
+                          setSelectedAvatar(currentAvatar);
+                          setAvatarPickerOpen(false);
+                        }}
+                      >
+                        {ar ? "إلغاء" : "Cancel"}
+                      </button>
+                    </div>
+                  </section>
+                )}
+
+                <div className="hero-stat-grid">
+                  <article className="hero-stat-card hero-stat-gold">
+                    <span>⭐</span>
+                    <strong>{profile.totalEarned.toLocaleString()}</strong>
+                    <small>{ar ? "إجمالي النجوم المكتسبة" : "Lifetime Stars Earned"}</small>
+                  </article>
+                  <article className="hero-stat-card hero-stat-purple">
+                    <span>💎</span>
+                    <strong>{availableStars.toLocaleString()}</strong>
+                    <small>{ar ? "النجوم المتاحة" : "Available Stars"}</small>
+                  </article>
+                  <article className="hero-stat-card hero-stat-green">
+                    <span>🎯</span>
+                    <strong>{profile.tasksCompleted.toLocaleString()}</strong>
+                    <small>{ar ? "مهام مكتملة" : "Tasks Completed"}</small>
+                  </article>
+                  <article className="hero-stat-card hero-stat-purple">
+                    <span>📅</span>
+                    <strong>{profile.activeDays.toLocaleString()}</strong>
+                    <small>{ar ? "أيام النشاط" : "Active Days"}</small>
+                  </article>
+                </div>
+
+                <section className="hero-today-card">
+                  <div className="hero-section-heading">
+                    <div>
+                      <p className="hero-eyebrow">{ar ? "إنجازاتك" : "YOUR ACHIEVEMENTS"}</p>
+                      <h2>{ar ? "رحلة التعلم والعمل" : "Learning & Good Deeds"}</h2>
+                    </div>
+                    <span className="hero-progress-count">🏆</span>
+                  </div>
+                  <div className="hero-task-summary">
+                    <div>
+                      <strong>{profile.quizQuestionsAnswered.toLocaleString()}</strong>
+                      <small>{ar ? "أسئلة تمت الإجابة عنها" : "Quiz Questions Answered"}</small>
+                    </div>
+                    <div>
+                      <strong>{profile.correctAnswers.toLocaleString()}</strong>
+                      <small>{ar ? "إجابات صحيحة" : "Correct Answers"}</small>
+                    </div>
+                  </div>
+                  <div className="hero-task-summary">
+                    <div>
+                      <strong>
+                        {profile.quizQuestionsAnswered > 0
+                          ? `${Math.round((profile.correctAnswers / profile.quizQuestionsAnswered) * 100)}%`
+                          : "—"}
+                      </strong>
+                      <small>{ar ? "دقة الإجابات" : "Quiz Accuracy"}</small>
+                    </div>
+                    <div>
+                      <strong>{profile.totalActivities.toLocaleString()}</strong>
+                      <small>{ar ? "إجمالي الأنشطة" : "Total Activities"}</small>
+                    </div>
+                  </div>
+                  <p className="hero-demo-note">
+                    {ar
+                      ? `نجوم المهام: ${profile.taskStars.toLocaleString()} ⭐ · نجوم التحدي: ${profile.quizStars.toLocaleString()} ⭐`
+                      : `Task stars: ${profile.taskStars.toLocaleString()} ⭐ · Challenge stars: ${profile.quizStars.toLocaleString()} ⭐`}
+                  </p>
+                </section>
+
+                <section className="hero-journey-banner">
+                  <span>🌙</span>
+                  <div>
+                    <h2>{ar ? "رحلتك مع رمضان" : "Your Ramadan Journey"}</h2>
+                    <p>
+                      {ar ? "بدأت رحلتك في" : "Your journey started on"}{" "}
+                      {new Date(profile.createdAt).toLocaleDateString(
+                        ar ? "ar-EG" : "en-GB",
+                        { day: "numeric", month: "long", year: "numeric" }
+                      )}
+                    </p>
+                  </div>
+                </section>
+              </>
+            )}
 
             <button
+              type="button"
               className="hero-back-home"
               onClick={() => setActiveTab("home")}
             >
