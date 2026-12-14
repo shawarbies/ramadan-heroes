@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   childLogout,
   completeChildTask,
@@ -323,11 +323,6 @@ export default function ChildDashboard({
     }
   }
 
-  // Load the spendable balance on the Home screen as soon as the dashboard opens.
-  useEffect(() => {
-    void loadChildRewards();
-  }, []);
-
   async function handleRequestReward(reward: ChildReward) {
     if (!reward.canRedeem || rewardSubmitting) return;
 
@@ -594,8 +589,8 @@ export default function ChildDashboard({
             <section className="hero-stat-grid">
               <article className="hero-stat-card hero-stat-purple">
                 <span>⭐</span>
-                <strong>{rewardsLoaded ? availableStars.toLocaleString() : "—"}</strong>
-                <small>{ar ? "النجوم المتاحة" : "Available Stars"}</small>
+                <strong>{stars}</strong>
+                <small>{ar ? "نجومي" : "My Stars"}</small>
               </article>
 
               <article className="hero-stat-card hero-stat-gold">
