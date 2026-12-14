@@ -1137,3 +1137,14 @@
   color: #59452f;
   font-weight: 600;
 }
+
+
+/* Profile – Learning & Good Deeds: strong text contrast */
+.hero-app .hero-today-card .hero-task-summary > div > strong {
+  color: #986018 !important;
+}
+
+.hero-app .hero-today-card .hero-task-summary > div > small {
+  color: #49346F !important;
+  font-weight: 700;
+}
