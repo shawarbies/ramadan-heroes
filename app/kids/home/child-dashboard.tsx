@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   childLogout,
   completeChildTask,
@@ -323,6 +323,11 @@ export default function ChildDashboard({
     }
   }
 
+  // Load the spendable balance on the Home screen as soon as the dashboard opens.
+  useEffect(() => {
+    void loadChildRewards();
+  }, []);
+
   async function handleRequestReward(reward: ChildReward) {
     if (!reward.canRedeem || rewardSubmitting) return;
 
@@ -518,6 +523,53 @@ export default function ChildDashboard({
 
   return (
     <main className="hero-app">
+      <div className="hero-floating-stars" aria-hidden="true">
+        {Array.from({ length: 12 }, (_, index) => (
+          <span key={index} className={`hero-floating-star star-${index + 1}`}>
+            {index % 3 === 0 ? "✦" : index % 3 === 1 ? "✧" : "★"}
+          </span>
+        ))}
+      </div>
+      <style jsx global>{`
+        .hero-app { position: relative; isolation: isolate; }
+        .hero-app-shell { position: relative; z-index: 1; }
+        .hero-floating-stars {
+          position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+          z-index: 0;
+        }
+        .hero-floating-star {
+          position: absolute; bottom: -36px; display: block;
+          color: #ffd75e; opacity: 0; font-size: 15px;
+          text-shadow: 0 0 9px rgba(255, 215, 94, .48);
+          animation: hero-star-float 13s linear infinite, hero-star-twinkle 2.8s ease-in-out infinite;
+          will-change: transform, opacity;
+        }
+        .star-1 { left: 7%; animation-delay: -2s, -.5s; font-size: 13px; }
+        .star-2 { left: 17%; animation-delay: -9s, -1.4s; font-size: 17px; }
+        .star-3 { left: 27%; animation-delay: -5s, -.8s; font-size: 11px; }
+        .star-4 { left: 38%; animation-delay: -11s, -2s; font-size: 16px; }
+        .star-5 { left: 48%; animation-delay: -3s, -1s; font-size: 12px; }
+        .star-6 { left: 58%; animation-delay: -8s, -.2s; font-size: 18px; }
+        .star-7 { left: 68%; animation-delay: -6s, -1.7s; font-size: 12px; }
+        .star-8 { left: 78%; animation-delay: -12s, -.9s; font-size: 15px; }
+        .star-9 { left: 89%; animation-delay: -4s, -2.2s; font-size: 11px; }
+        .star-10 { left: 95%; animation-delay: -10s, -.4s; font-size: 16px; }
+        .star-11 { left: 33%; animation-delay: -7s, -1.1s; font-size: 10px; }
+        .star-12 { left: 73%; animation-delay: -1s, -1.9s; font-size: 13px; }
+        @keyframes hero-star-float {
+          0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+          12% { opacity: .34; }
+          82% { opacity: .22; }
+          100% { transform: translate3d(18px, -115vh, 0) rotate(110deg); opacity: 0; }
+        }
+        @keyframes hero-star-twinkle {
+          0%, 100% { filter: brightness(.9); }
+          50% { filter: brightness(1.35); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-floating-stars { display: none; }
+        }
+      `}</style>
       <div className="hero-app-shell">
         <header className="hero-topbar">
           <Link href="/kids/home" className="hero-brand">
@@ -589,8 +641,8 @@ export default function ChildDashboard({
             <section className="hero-stat-grid">
               <article className="hero-stat-card hero-stat-purple">
                 <span>⭐</span>
-                <strong>{stars}</strong>
-                <small>{ar ? "نجومي" : "My Stars"}</small>
+                <strong>{rewardsLoaded ? availableStars.toLocaleString() : "—"}</strong>
+                <small>{ar ? "النجوم المتاحة" : "Available Stars"}</small>
               </article>
 
               <article className="hero-stat-card hero-stat-gold">
