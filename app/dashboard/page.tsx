@@ -7,6 +7,8 @@ import { logout } from "../actions";
 import { makeFamily, addChild } from "./actions";
 import SubmitButton from "./submit-button";
 import RewardsSection from "./rewards-section";
+import AvatarPicker from "@/components/avatar-picker";
+import HeroAvatar from "@/components/hero-avatar";
 
 export default async function Page({
   searchParams,
@@ -181,15 +183,8 @@ export default async function Page({
               </label>
 
               <label>
-                {ar ? "الصورة الرمزية" : "Avatar"}
-                <select name="avatar" defaultValue="👧🏻">
-                  <option>👧🏻</option>
-                  <option>👦🏻</option>
-                  <option>🧒🏻</option>
-                  <option>🦸🏻‍♀️</option>
-                  <option>🦸🏻‍♂️</option>
-                  <option>🌟</option>
-                </select>
+                {ar ? "اختار بطلك الصغير ⭐" : "Choose your little hero ⭐"}
+                <AvatarPicker name="avatar" defaultValue="hero-01" />
               </label>
 
               <label>
@@ -227,7 +222,7 @@ export default async function Page({
             <div className="members">
               {children?.map((c) => (
                 <article key={c.id}>
-                  <b>{c.avatar}</b>
+                  <HeroAvatar avatar={c.avatar} size={64} />
                   <strong>{c.display_name}</strong>
                   <small dir="ltr">@{c.username}</small>
                   <small>

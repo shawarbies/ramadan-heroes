@@ -12,6 +12,7 @@ import {
   requestChildReward,
 } from "../actions";
 import { useLanguage } from "@/app/language-provider";
+import HeroAvatar from "@/components/hero-avatar";
 
 type Task = {
   task_id: string;
@@ -590,9 +591,7 @@ export default function ChildDashboard({
           <>
             <section className="hero-home-welcome">
               <div className="hero-welcome-top">
-                <div className="hero-avatar">
-                  {child.avatar || "🦸"}
-                </div>
+                <HeroAvatar avatar={child.avatar} size={76} />
 
                 <div>
                   <p className="hero-eyebrow">
