@@ -671,3 +671,54 @@ export async function updateChildAvatar(avatar: string) {
     message: "Avatar updated successfully.",
   };
 }
+
+
+export async function getChildStreakStatus() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      dayStreak: 0,
+      lastActivityDate: null,
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "get_child_streak_status",
+    { p_token: token }
+  );
+
+  if (error) {
+    console.error("Child streak status error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load your streak.",
+      dayStreak: 0,
+      lastActivityDate: null,
+    };
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+
+  if (!result) {
+    return {
+      success: false,
+      message: "No streak information returned.",
+      dayStreak: 0,
+      lastActivityDate: null,
+    };
+  }
+
+  return {
+    success: true,
+    message: "",
+    dayStreak: Number(result.day_streak || 0),
+    lastActivityDate: result.last_activity_date || null,
+  };
+}
