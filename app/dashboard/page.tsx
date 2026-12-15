@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "../actions";
-import { makeFamily, addChild } from "./actions";
+import {
+  makeFamily,
+  addChild,
+  getParentFamilyProgress,
+} from "./actions";
 import SubmitButton from "./submit-button";
 import RewardsSection from "./rewards-section";
 import AvatarPicker from "@/components/avatar-picker";
@@ -26,30 +30,36 @@ export default async function Page({
 
   if (!user) redirect("/login");
 
-  const [{ data: profile }, { data: family }, childrenResult] =
-    await Promise.all([
-      s.from("parent_profiles")
-        .select("display_name")
-        .eq("id", user.id)
-        .maybeSingle(),
+  const [{ data: profile }, { data: family }] = await Promise.all([
+    s.from("parent_profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle(),
 
-      s.from("families")
-        .select("id,name")
-        .eq("created_by", user.id)
-        .maybeSingle(),
+    s.from("families")
+      .select("id,name")
+      .eq("created_by", user.id)
+      .maybeSingle(),
+  ]);
 
-      s.from("child_profiles")
-        .select("id,display_name,username,birth_year,avatar,created_at")
-        .order("created_at"),
-    ]);
-    const children = childrenResult.data;
-    
-    console.log("DASHBOARD CHILDREN CHECK:", {
-      userId: user.id,
-      familyId: family?.id,
-      childrenCount: children?.length,
-      childrenError: childrenResult.error,
-    });
+  const [childrenResult, progressResult] = family
+    ? await Promise.all([
+        s.from("child_profiles")
+          .select("id,display_name,username,birth_year,avatar,created_at")
+          .eq("family_id", family.id)
+          .order("created_at"),
+
+        getParentFamilyProgress(),
+      ])
+    : [
+        { data: [], error: null },
+        { success: true, message: "", children: [] },
+      ];
+
+  const children = childrenResult.data ?? [];
+  const progressChildren = progressResult.success
+    ? progressResult.children
+    : [];
 
   return (
     <main className="dash" dir={ar ? "rtl" : "ltr"}>
@@ -85,7 +95,9 @@ export default async function Page({
 
       {p.error && (
         <aside className="error">
-          {ar ? "حدث خطأ. يرجى مراجعة البيانات والمحاولة مرة أخرى." : p.error}
+          {ar
+            ? "حدث خطأ. يرجى مراجعة البيانات والمحاولة مرة أخرى."
+            : p.error}
         </aside>
       )}
 
@@ -216,11 +228,12 @@ export default async function Page({
             <small>{ar ? "أفراد العائلة" : "FAMILY MEMBERS"}</small>
 
             <h2>
-              {ar ? "أبطالك الصغار" : "Your little heroes"} ({children?.length ?? 0})
+              {ar ? "أبطالك الصغار" : "Your little heroes"} (
+              {children.length})
             </h2>
 
             <div className="members">
-              {children?.map((c) => (
+              {children.map((c) => (
                 <article key={c.id}>
                   <HeroAvatar avatar={c.avatar} size={64} />
                   <strong>{c.display_name}</strong>
@@ -231,6 +244,213 @@ export default async function Page({
                 </article>
               ))}
             </div>
+          </section>
+
+          {/* CHILD PROGRESS */}
+          <section className="card">
+            <small>{ar ? "متابعة التقدم" : "PROGRESS TRACKER"}</small>
+
+            <h2>
+              {ar ? "🏆 تقدم أبطالك" : "🏆 Your Heroes' Progress"}
+            </h2>
+
+            <p>
+              {ar
+                ? "تابع إنجازات أطفالك ومستوياتهم ونشاطهم."
+                : "Follow your children's achievements, levels and activity."}
+            </p>
+
+            {!progressResult.success ? (
+              <p className="error">
+                {ar
+                  ? "تعذر تحميل بيانات التقدم. يرجى تحديث الصفحة."
+                  : "Unable to load progress data. Please refresh the page."}
+              </p>
+            ) : progressChildren.length === 0 ? (
+              <p className="tiny">
+                {ar
+                  ? "سيظهر تقدم أطفالك هنا بمجرد بدء استخدام التطبيق."
+                  : "Your children's progress will appear here once they start using the app."}
+              </p>
+            ) : (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+                  gap: "16px",
+                  marginTop: "20px",
+                }}
+              >
+                {progressChildren.map((c) => {
+                  const lifetimeStars = Number(c.lifetime_stars ?? 0);
+                  const availableStars = Number(c.available_stars ?? 0);
+                  const level = Math.floor(lifetimeStars / 500) + 1;
+                  const levelProgress = lifetimeStars % 500;
+                  const progressPercent = (levelProgress / 500) * 100;
+
+                  return (
+                    <article
+                      key={c.child_id}
+                      style={{
+                        border: "1px solid rgba(140,120,180,0.25)",
+                        borderRadius: "16px",
+                        padding: "16px",
+                        background: "rgba(255,255,255,0.55)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          marginBottom: "16px",
+                        }}
+                      >
+                        <HeroAvatar avatar={c.avatar} size={56} />
+                        <div>
+                          <strong>{c.display_name}</strong>
+                          <div>
+                            <small dir="ltr">@{c.username}</small>
+                          </div>
+                          <small>
+                            {ar ? `المستوى ${level}` : `Level ${level}`} ⭐
+                          </small>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: "8px",
+                          marginBottom: "6px",
+                        }}
+                      >
+                        <strong>
+                          {ar ? "التقدم للمستوى التالي" : "Next level"}
+                        </strong>
+                        <small dir="ltr">
+                          {levelProgress} / 500
+                        </small>
+                      </div>
+
+                      <div
+                        style={{
+                          height: "10px",
+                          background: "rgba(120,100,150,0.15)",
+                          borderRadius: "20px",
+                          overflow: "hidden",
+                          marginBottom: "16px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${progressPercent}%`,
+                            background: "linear-gradient(90deg, #f5b942, #f08b54)",
+                            borderRadius: "20px",
+                          }}
+                        />
+                      </div>
+
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "1fr 1fr",
+                          gap: "10px",
+                        }}
+                      >
+                        <div>
+                          <small>
+                            {ar ? "إجمالي النجوم" : "Lifetime stars"}
+                          </small>
+                          <div>
+                            <strong>⭐ {lifetimeStars}</strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "النجوم المتاحة" : "Available stars"}
+                          </small>
+                          <div>
+                            <strong>💰 {availableStars}</strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "التتابع الحالي" : "Day streak"}
+                          </small>
+                          <div>
+                            <strong>
+                              🔥 {Number(c.day_streak ?? 0)}{" "}
+                              {ar ? "يوم" : "days"}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "أيام النشاط" : "Active days"}
+                          </small>
+                          <div>
+                            <strong>
+                              📅 {Number(c.active_days ?? 0)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "المهام المكتملة" : "Tasks completed"}
+                          </small>
+                          <div>
+                            <strong>
+                              ✅ {Number(c.tasks_completed ?? 0)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "إجابات صحيحة" : "Correct quiz answers"}
+                          </small>
+                          <div>
+                            <strong>
+                              🧠 {Number(c.correct_answers ?? 0)} /{" "}
+                              {Number(c.quiz_questions_answered ?? 0)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "مكافآت التتابع" : "Streak bonus stars"}
+                          </small>
+                          <div>
+                            <strong>
+                              🎁 {Number(c.streak_bonus_stars ?? 0)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div>
+                          <small>
+                            {ar ? "طلبات مكافآت معلقة" : "Pending rewards"}
+                          </small>
+                          <div>
+                            <strong>
+                              🎯 {Number(c.pending_reward_requests ?? 0)}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           <RewardsSection language={ar ? "ar" : "en"} />

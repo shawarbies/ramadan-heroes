@@ -259,3 +259,41 @@ export async function reviewRewardRequest(
     message: result.message,
   };
 }
+
+
+export async function getParentFamilyProgress() {
+  const s = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await s.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      success: false,
+      message: "Not authenticated.",
+      children: [],
+    };
+  }
+
+  const { data, error } = await s.rpc(
+    "get_parent_family_progress"
+  );
+
+  if (error) {
+    console.error("Get family progress error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load family progress.",
+      children: [],
+    };
+  }
+
+  return {
+    success: true,
+    message: "",
+    children: data ?? [],
+  };
+}
