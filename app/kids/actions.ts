@@ -769,7 +769,6 @@ export async function getCompetitionLeaderboard(
     "get_public_competition_leaderboard",
     {
       p_competition: competition,
-      p_token: token,
     }
   );
 
