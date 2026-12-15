@@ -148,6 +148,7 @@ export default async function Page({
         </section>
       ) : (
         <>
+          {/* FAMILY INFORMATION */}
           <section className="card">
             <small>{ar ? "عائلتك" : "YOUR FAMILY"}</small>
             <h2>{family.name}</h2>
@@ -163,84 +164,7 @@ export default async function Page({
             </Link>
           </section>
 
-          <section className="card">
-            <h2>
-              {ar ? "🌟 أضف بطلاً صغيراً" : "🌟 Add a little hero"}
-            </h2>
-
-            <form action={addChild} className="grid">
-              <label>
-                {ar ? "اسم الطفل" : "Child's first name"}
-                <input
-                  name="name"
-                  required
-                  maxLength={40}
-                  placeholder={ar ? "اسم الطفل" : "Sophia"}
-                />
-              </label>
-
-              <label>
-                {ar ? "اسم المستخدم" : "Child's username"}
-                <input
-                  name="username"
-                  type="text"
-                  required
-                  minLength={3}
-                  maxLength={20}
-                  pattern="[a-zA-Z0-9_]{3,20}"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  placeholder="sophia"
-                  dir="ltr"
-                />
-              </label>
-
-              <p className="tiny">
-                {ar
-                  ? "يجب أن يكون اسم المستخدم فريداً في تطبيق أبطال رمضان. استخدم من 3 إلى 20 حرفاً أو رقماً أو شرطة سفلية."
-                  : "Usernames are unique across Ramadan Heroes. Use 3–20 letters, numbers or underscores."}
-              </p>
-
-              <label>
-                {ar ? "سنة الميلاد (اختياري)" : "Birth year (optional)"}
-                <input
-                  name="year"
-                  type="number"
-                  min="2000"
-                  max={new Date().getFullYear()}
-                />
-              </label>
-
-              <label>
-                {ar ? "اختار بطلك الصغير ⭐" : "Choose your little hero ⭐"}
-                <AvatarPicker name="avatar" defaultValue="hero-01" />
-              </label>
-
-              <label>
-                {ar ? "الرقم السري المكون من 6 أرقام" : "6-digit child PIN"}
-                <input
-                  name="pin"
-                  type="password"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  minLength={6}
-                  maxLength={6}
-                  autoComplete="new-password"
-                  required
-                  dir="ltr"
-                />
-              </label>
-
-              <SubmitButton />
-            </form>
-
-            <p className="tiny">
-              {ar
-                ? "يمكن للوالدين إعادة تعيين الرقم السري للطفل. لا تستخدم رقم PIN الخاص بالبنك أو الجهاز."
-                : "Parents can reset a child's PIN. Never reuse a bank or device PIN."}
-            </p>
-          </section>
-
+          {/* FAMILY MEMBERS */}
           <section className="card">
             <small>{ar ? "أفراد العائلة" : "FAMILY MEMBERS"}</small>
 
@@ -470,7 +394,87 @@ export default async function Page({
             )}
           </section>
 
+          {/* REWARDS */}
           <RewardsSection language={ar ? "ar" : "en"} />
+
+          {/* ADD A LITTLE HERO - MOVED TO THE END */}
+          <section className="card">
+            <h2>
+              {ar ? "🌟 أضف بطلاً صغيراً" : "🌟 Add a little hero"}
+            </h2>
+
+            <form action={addChild} className="grid">
+              <label>
+                {ar ? "اسم الطفل" : "Child's first name"}
+                <input
+                  name="name"
+                  required
+                  maxLength={40}
+                  placeholder={ar ? "اسم الطفل" : "Sophia"}
+                />
+              </label>
+
+              <label>
+                {ar ? "اسم المستخدم" : "Child's username"}
+                <input
+                  name="username"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={20}
+                  pattern="[a-zA-Z0-9_]{3,20}"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  placeholder="sophia"
+                  dir="ltr"
+                />
+              </label>
+
+              <p className="tiny">
+                {ar
+                  ? "يجب أن يكون اسم المستخدم فريداً في تطبيق أبطال رمضان. استخدم من 3 إلى 20 حرفاً أو رقماً أو شرطة سفلية."
+                  : "Usernames are unique across Ramadan Heroes. Use 3–20 letters, numbers or underscores."}
+              </p>
+
+              <label>
+                {ar ? "سنة الميلاد (اختياري)" : "Birth year (optional)"}
+                <input
+                  name="year"
+                  type="number"
+                  min="2000"
+                  max={new Date().getFullYear()}
+                />
+              </label>
+
+              <label>
+                {ar ? "اختار بطلك الصغير ⭐" : "Choose your little hero ⭐"}
+                <AvatarPicker name="avatar" defaultValue="hero-01" />
+              </label>
+
+              <label>
+                {ar ? "الرقم السري المكون من 6 أرقام" : "6-digit child PIN"}
+                <input
+                  name="pin"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  minLength={6}
+                  maxLength={6}
+                  autoComplete="new-password"
+                  required
+                  dir="ltr"
+                />
+              </label>
+
+              <SubmitButton />
+            </form>
+
+            <p className="tiny">
+              {ar
+                ? "يمكن للوالدين إعادة تعيين الرقم السري للطفل. لا تستخدم رقم PIN الخاص بالبنك أو الجهاز."
+                : "Parents can reset a child's PIN. Never reuse a bank or device PIN."}
+            </p>
+          </section>
         </>
       )}
     </main>
