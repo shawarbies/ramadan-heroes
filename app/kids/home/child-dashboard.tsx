@@ -12,6 +12,7 @@ import {
   requestChildReward,
   getChildProfileDashboard,
   updateChildAvatar,
+  getChildStreakStatus,
 } from "../actions";
 import { useLanguage } from "@/app/language-provider";
 import HeroAvatar from "@/components/hero-avatar";
@@ -223,6 +224,10 @@ export default function ChildDashboard({
   const [currentAvatar, setCurrentAvatar] = useState(child.avatar);
   const [profileNotice, setProfileNotice] = useState("");
 
+  // Child streak
+  const [dayStreak, setDayStreak] = useState(0);
+  const [streakLoaded, setStreakLoaded] = useState(false);
+
   const firstName = child.display_name?.trim().split(" ")[0] || "Hero";
 
   const filteredTasks = tasks.filter(
@@ -254,6 +259,25 @@ export default function ChildDashboard({
     challengeLoaded &&
     challengeQuestions.length > 0 &&
     answeredQuestions === challengeQuestions.length;
+
+  // Load the child's current consecutive activity streak.
+  async function loadChildStreakStatus() {
+    try {
+      const result = await getChildStreakStatus();
+
+      if (result.success) {
+        setDayStreak(result.dayStreak);
+        setStreakLoaded(true);
+      }
+    } catch (error) {
+      console.error("Unable to load child streak:", error);
+    }
+  }
+
+  // Load the streak when the dashboard opens.
+  useEffect(() => {
+    void loadChildStreakStatus();
+  }, []);
 
   function loadDailyChallenge() {
     if (challengeLoaded || isPending) return;
@@ -316,7 +340,9 @@ export default function ChildDashboard({
       setRewardsLoaded(true);
     } catch {
       setRewardsError(
-        ar ? "حدث خطأ أثناء تحميل المكافآت." : "Something went wrong while loading rewards."
+        ar
+          ? "حدث خطأ أثناء تحميل المكافآت."
+          : "Something went wrong while loading rewards."
       );
     } finally {
       setRewardsLoading(false);
@@ -347,7 +373,9 @@ export default function ChildDashboard({
       setProfileLoaded(true);
     } catch {
       setProfileError(
-        ar ? "حدث خطأ أثناء تحميل ملفك الشخصي." : "Something went wrong while loading your profile."
+        ar
+          ? "حدث خطأ أثناء تحميل ملفك الشخصي."
+          : "Something went wrong while loading your profile."
       );
     } finally {
       setProfileLoading(false);
@@ -355,7 +383,11 @@ export default function ChildDashboard({
   }
 
   async function handleSaveAvatar() {
-    if (!selectedAvatar || selectedAvatar === currentAvatar || avatarSubmitting) {
+    if (
+      !selectedAvatar ||
+      selectedAvatar === currentAvatar ||
+      avatarSubmitting
+    ) {
       setAvatarPickerOpen(false);
       return;
     }
@@ -370,7 +402,9 @@ export default function ChildDashboard({
       if (!result.success) {
         setProfileError(
           result.message ||
-            (ar ? "تعذّر تحديث الصورة. حاول مرة أخرى." : "Unable to update your avatar. Please try again.")
+            (ar
+              ? "تعذّر تحديث الصورة. حاول مرة أخرى."
+              : "Unable to update your avatar. Please try again.")
         );
         return;
       }
@@ -381,11 +415,15 @@ export default function ChildDashboard({
       );
       setAvatarPickerOpen(false);
       setProfileNotice(
-        ar ? "🎉 تم تحديث بطلك بنجاح!" : "🎉 Your hero avatar has been updated!"
+        ar
+          ? "🎉 تم تحديث بطلك بنجاح!"
+          : "🎉 Your hero avatar has been updated!"
       );
     } catch {
       setProfileError(
-        ar ? "حدث خطأ أثناء تحديث الصورة." : "Something went wrong while updating your avatar."
+        ar
+          ? "حدث خطأ أثناء تحديث الصورة."
+          : "Something went wrong while updating your avatar."
       );
     } finally {
       setAvatarSubmitting(false);
@@ -448,7 +486,7 @@ export default function ChildDashboard({
     if (tabId === "ramadan") {
       loadDailyChallenge();
     }
-    
+
     if (tabId === "rewards") {
       loadChildRewards();
     }
@@ -485,6 +523,9 @@ export default function ChildDashboard({
 
       setStars((current) => current + result.pointsAwarded);
       setCompletedToday(result.completedToday);
+
+      // Refresh the streak after a successful task completion.
+      await loadChildStreakStatus();
 
       // Keep the Rewards balance synchronized when a task earns stars.
       if (rewardsLoaded) {
@@ -532,6 +573,10 @@ export default function ChildDashboard({
           );
           return;
         }
+
+        // Refresh the streak after every submitted answer,
+        // including incorrect answers.
+        await loadChildStreakStatus();
 
         const feedback: ChallengeFeedback = {
           isCorrect: Boolean(result.isCorrect),
@@ -598,6 +643,10 @@ export default function ChildDashboard({
       setCurrentQuestionIndex(earlierUnanswered);
     }
   }
+
+  // Every 500 lifetime stars advances the child by one level.
+  const homeLevel = Math.floor(stars / 500) + 1;
+  const homeLevelProgress = stars % 500;
 
   return (
     <main className="hero-app">
@@ -693,8 +742,8 @@ export default function ChildDashboard({
                 <div className="hero-level-info">
                   <strong>
                     {ar
-                      ? "المستوى 1 · البطل الصغير"
-                      : "Level 1 · Little Hero"}
+                      ? `المستوى ${homeLevel} · البطل الصغير`
+                      : `Level ${homeLevel} · Little Hero`}
                   </strong>
 
                   <span>
@@ -706,7 +755,7 @@ export default function ChildDashboard({
                     <div
                       className="hero-progress-fill"
                       style={{
-                        width: `${Math.min((stars % 1000) / 10, 100)}%`,
+                        width: `${(homeLevelProgress / 500) * 100}%`,
                       }}
                     />
                   </div>
@@ -717,13 +766,15 @@ export default function ChildDashboard({
             <section className="hero-stat-grid">
               <article className="hero-stat-card hero-stat-purple">
                 <span>⭐</span>
-                <strong>{rewardsLoaded ? availableStars.toLocaleString() : "—"}</strong>
+                <strong>
+                  {rewardsLoaded ? availableStars.toLocaleString() : "—"}
+                </strong>
                 <small>{ar ? "النجوم المتاحة" : "Available Stars"}</small>
               </article>
 
               <article className="hero-stat-card hero-stat-gold">
                 <span>🔥</span>
-                <strong>0</strong>
+                <strong>{streakLoaded ? dayStreak : "—"}</strong>
                 <small>{ar ? "أيام متتالية" : "Day Streak"}</small>
               </article>
 
@@ -1283,7 +1334,9 @@ export default function ChildDashboard({
                 <small>{ar ? "النجوم المتاحة" : "Available stars"}</small>
               </div>
               <div>
-                <strong>{rewards.reduce((sum, item) => sum + item.pendingCount, 0)}</strong>
+                <strong>
+                  {rewards.reduce((sum, item) => sum + item.pendingCount, 0)}
+                </strong>
                 <small>{ar ? "طلبات قيد الانتظار" : "Pending requests"}</small>
               </div>
             </div>
@@ -1424,13 +1477,19 @@ export default function ChildDashboard({
                   </p>
                   <div style={{ maxWidth: 360, margin: "18px auto 4px", textAlign: ar ? "right" : "left" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 8, fontWeight: 800 }}>
-                      <span>{ar ? `المستوى ${Math.floor(profile.totalEarned / 1000) + 1}` : `Level ${Math.floor(profile.totalEarned / 1000) + 1}`}</span>
-                      <span>{profile.totalEarned % 1000} / 1,000 ⭐</span>
+                      <span>
+                        {ar
+                          ? `المستوى ${Math.floor(profile.totalEarned / 500) + 1}`
+                          : `Level ${Math.floor(profile.totalEarned / 500) + 1}`}
+                      </span>
+                      <span>{profile.totalEarned % 500} / 500 ⭐</span>
                     </div>
                     <div className="hero-progress-track">
                       <div
                         className="hero-progress-fill"
-                        style={{ width: `${(profile.totalEarned % 1000) / 10}%` }}
+                        style={{
+                          width: `${(profile.totalEarned % 500) / 5}%`,
+                        }}
                       />
                     </div>
                   </div>
