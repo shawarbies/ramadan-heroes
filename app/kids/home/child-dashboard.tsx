@@ -13,6 +13,7 @@ import {
   getChildProfileDashboard,
   updateChildAvatar,
   getChildStreakStatus,
+  getCompetitionLeaderboard,
 } from "../actions";
 import { useLanguage } from "@/app/language-provider";
 import HeroAvatar from "@/components/hero-avatar";
@@ -80,6 +81,13 @@ type ChildProfile = {
   totalActivities: number;
   activeDays: number;
   totalEarned: number;
+};
+
+type CompetitionEntry = {
+  rank: number;
+  nickname: string;
+  avatar: string;
+  stars: number;
 };
 
 type Props = {
@@ -223,6 +231,13 @@ export default function ChildDashboard({
   const [selectedAvatar, setSelectedAvatar] = useState(child.avatar);
   const [currentAvatar, setCurrentAvatar] = useState(child.avatar);
   const [profileNotice, setProfileNotice] = useState("");
+
+  // Competition leaderboard
+  const [competitionType, setCompetitionType] = useState<"global" | "ramadan">("global");
+  const [competitionEntries, setCompetitionEntries] = useState<CompetitionEntry[]>([]);
+  const [competitionLoaded, setCompetitionLoaded] = useState(false);
+  const [competitionLoading, setCompetitionLoading] = useState(false);
+  const [competitionError, setCompetitionError] = useState("");
 
   // Child streak
   const [dayStreak, setDayStreak] = useState(0);
@@ -476,6 +491,43 @@ export default function ChildDashboard({
       );
     } finally {
       setRewardSubmitting(false);
+    }
+  }
+
+  async function loadCompetition(type: "global" | "ramadan", forceRefresh = false) {
+    if (competitionLoading) return;
+    if (!forceRefresh && competitionLoaded && competitionType === type) return;
+
+    setCompetitionType(type);
+    setCompetitionLoading(true);
+    setCompetitionError("");
+
+    try {
+      const result = await getCompetitionLeaderboard(type);
+
+      if (!result.success) {
+        setCompetitionError(
+          result.message ||
+            (ar
+              ? "تعذّر تحميل لوحة المتصدرين. حاول مرة أخرى."
+              : "Unable to load the leaderboard. Please try again.")
+        );
+        setCompetitionEntries([]);
+        return;
+      }
+
+      const rows = (result.entries ?? result.leaderboard ?? []) as CompetitionEntry[];
+      setCompetitionEntries(rows);
+      setCompetitionLoaded(true);
+    } catch {
+      setCompetitionError(
+        ar
+          ? "حدث خطأ أثناء تحميل المنافسات."
+          : "Something went wrong while loading competitions."
+      );
+      setCompetitionEntries([]);
+    } finally {
+      setCompetitionLoading(false);
     }
   }
 
@@ -842,6 +894,16 @@ export default function ChildDashboard({
                     ? "كل عمل صالح هو خطوة في رحلتك. استمر في التألق يا بطل!"
                     : "Every good deed is a step on your journey. Keep shining, little hero!"}
                 </p>
+                <button
+                  type="button"
+                  className="hero-back-home"
+                  onClick={() => {
+                    setActiveTab("competition");
+                    void loadCompetition("global", true);
+                  }}
+                >
+                  {ar ? "🏆 اكتشف المنافسات" : "🏆 Explore Competitions"}
+                </button>
               </div>
             </section>
           </>
@@ -1670,6 +1732,132 @@ export default function ChildDashboard({
                 </section>
               </>
             )}
+
+            <button
+              type="button"
+              className="hero-back-home"
+              onClick={() => setActiveTab("home")}
+            >
+              {ar ? "→ العودة للرئيسية" : "← Back to Home"}
+            </button>
+          </section>
+        )}
+
+        {activeTab === "competition" && (
+          <section className="hero-tasks-page" dir={ar ? "rtl" : "ltr"}>
+            <div className="hero-tasks-heading">
+              <p className="hero-eyebrow">
+                {ar ? "تحدَّ أبطال رمضان" : "CHALLENGE THE HEROES"}
+              </p>
+              <h1>{ar ? "🏆 المنافسات" : "🏆 Competitions"}</h1>
+              <p>
+                {ar
+                  ? "اجمع النجوم وكن من أبطال لوحة المتصدرين!"
+                  : "Earn stars and climb the leaderboard!"}
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
+                marginBottom: 18,
+              }}
+            >
+              <button
+                type="button"
+                className="hero-back-home"
+                aria-pressed={competitionType === "global"}
+                disabled={competitionLoading}
+                onClick={() => void loadCompetition("global", true)}
+                style={{
+                  opacity: competitionType === "global" ? 1 : 0.68,
+                  outline: competitionType === "global" ? "3px solid #8b45d6" : "none",
+                }}
+              >
+                {ar ? "🌍 المتصدرون" : "🌍 Global"}
+              </button>
+              <button
+                type="button"
+                className="hero-back-home"
+                aria-pressed={competitionType === "ramadan"}
+                disabled={competitionLoading}
+                onClick={() => void loadCompetition("ramadan", true)}
+                style={{
+                  opacity: competitionType === "ramadan" ? 1 : 0.68,
+                  outline: competitionType === "ramadan" ? "3px solid #8b45d6" : "none",
+                }}
+              >
+                {ar ? "🌙 بطولة رمضان" : "🌙 Ramadan Tournament"}
+              </button>
+            </div>
+
+            {competitionLoading && (
+              <div className="hero-coming-card" role="status">
+                <div className="hero-coming-icon">🏆</div>
+                <p>{ar ? "جارٍ تحميل لوحة المتصدرين..." : "Loading leaderboard..."}</p>
+              </div>
+            )}
+
+            {competitionError && (
+              <div className="hero-task-notice" role="alert">
+                {competitionError}
+                <button
+                  type="button"
+                  className="hero-back-home"
+                  onClick={() => void loadCompetition(competitionType, true)}
+                  disabled={competitionLoading}
+                >
+                  {ar ? "حاول مرة أخرى" : "Try again"}
+                </button>
+              </div>
+            )}
+
+            {!competitionLoading && !competitionError && competitionLoaded && competitionEntries.length === 0 && (
+              <div className="hero-coming-card">
+                <div className="hero-coming-icon">🌟</div>
+                <h2>{ar ? "لا توجد نتائج بعد" : "No rankings yet"}</h2>
+                <p>
+                  {ar
+                    ? "ابدأ بجمع النجوم لتظهر في لوحة المتصدرين!"
+                    : "Start earning stars to appear on the leaderboard!"}
+                </p>
+              </div>
+            )}
+
+            {!competitionLoading && competitionEntries.map((entry) => (
+              <article
+                className="hero-task-card"
+                key={`${competitionType}-${entry.rank}-${entry.nickname}`}
+                style={{ alignItems: "center" }}
+              >
+                <span
+                  className="hero-task-icon"
+                  aria-label={ar ? `المركز ${entry.rank}` : `Rank ${entry.rank}`}
+                >
+                  {entry.rank === 1 ? "🥇" : entry.rank === 2 ? "🥈" : entry.rank === 3 ? "🥉" : `#${entry.rank}`}
+                </span>
+                <div className="hero-task-details">
+                  <strong>{entry.nickname}</strong>
+                  <small>{ar ? `المركز ${entry.rank}` : `Rank ${entry.rank}`}</small>
+                  <b>{Number(entry.stars || 0).toLocaleString()} ⭐</b>
+                </div>
+                <span style={{ fontSize: 28 }} aria-hidden="true">
+                  {entry.avatar || "🦸"}
+                </span>
+              </article>
+            ))}
+
+            <p className="hero-demo-note">
+              {competitionType === "ramadan"
+                ? ar
+                  ? "بطولة رمضان من ٨ فبراير إلى ٨ مارس ٢٠٢٧. يتم ترتيب الأبطال حسب النجوم المكتسبة خلال البطولة."
+                  : "Ramadan Tournament runs from 8 February to 8 March 2027. Rankings are based on stars earned during the tournament."
+                : ar
+                  ? "يتم ترتيب الأبطال حسب إجمالي النجوم المكتسبة طوال رحلتهم."
+                  : "Heroes are ranked by their lifetime stars. Reward spending does not change rankings."}
+            </p>
 
             <button
               type="button"
