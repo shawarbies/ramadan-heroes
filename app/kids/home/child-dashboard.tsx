@@ -516,7 +516,7 @@ export default function ChildDashboard({
         return;
       }
 
-      const rows = (result.entries ?? result.leaderboard ?? []) as CompetitionEntry[];
+      const rows = (result.entries ?? result.entries ?? []) as CompetitionEntry[];
       setCompetitionEntries(rows);
       setCompetitionLoaded(true);
     } catch {

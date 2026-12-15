@@ -722,3 +722,77 @@ export async function getChildStreakStatus() {
     lastActivityDate: result.last_activity_date || null,
   };
 }
+
+
+// =============================================
+// Global Leaderboard and Ramadan Tournament
+// =============================================
+
+export type CompetitionType = "global" | "ramadan";
+
+export type CompetitionEntry = {
+  rank: number;
+  nickname: string;
+  avatar: string | null;
+  stars: number;
+};
+
+export async function getCompetitionLeaderboard(
+  competition: CompetitionType
+): Promise<{
+  success: boolean;
+  message: string;
+  entries: CompetitionEntry[];
+}> {
+  if (competition !== "global" && competition !== "ramadan") {
+    return {
+      success: false,
+      message: "Invalid competition.",
+      entries: [],
+    };
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: false,
+      message: "Please log in again.",
+      entries: [],
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc(
+    "get_public_competition_leaderboard",
+    {
+      p_competition: competition,
+      p_token: token,
+    }
+  );
+
+  if (error) {
+    console.error("Competition leaderboard error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to load the leaderboard.",
+      entries: [],
+    };
+  }
+
+  const entries: CompetitionEntry[] = (data ?? []).map((row: any) => ({
+    rank: Number(row.leaderboard_rank || 0),
+    nickname: row.nickname || "Hero",
+    avatar: row.avatar || null,
+    stars: Number(row.stars || 0),
+  }));
+
+  return {
+    success: true,
+    message: "",
+    entries,
+  };
+}
