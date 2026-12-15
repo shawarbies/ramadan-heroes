@@ -8,6 +8,7 @@ import {
   makeFamily,
   addChild,
   getParentFamilyProgress,
+  updateChildCompetitionConsent,
 } from "./actions";
 import SubmitButton from "./submit-button";
 import RewardsSection from "./rewards-section";
@@ -58,7 +59,7 @@ export default async function Page({
       .maybeSingle(),
   ]);
 
-  const [childrenResult, progressResult] = family
+  const [childrenResult, progressResult, consentResult] = family
     ? await Promise.all([
         s.from("child_profiles")
           .select("id,display_name,username,birth_year,avatar,created_at")
@@ -66,10 +67,15 @@ export default async function Page({
           .order("created_at"),
 
         getParentFamilyProgress(),
+
+        s.from("child_competition_consents")
+          .select("child_id,is_enabled")
+          .eq("family_id", family.id),
       ])
     : [
         { data: [], error: null },
         { success: true, message: "", children: [] },
+        { data: [], error: null },
       ];
 
   const children = childrenResult.data ?? [];
@@ -77,6 +83,13 @@ export default async function Page({
   const progressChildren: ProgressChild[] = progressResult.success
     ? (progressResult.children as ProgressChild[])
     : [];
+
+  const consentByChild = new Map(
+    (consentResult.data ?? []).map((consent) => [
+      consent.child_id,
+      consent.is_enabled,
+    ])
+  );
 
   return (
     <main className="dash" dir={ar ? "rtl" : "ltr"}>
@@ -164,7 +177,7 @@ export default async function Page({
             </Link>
           </section>
 
-          {/* FAMILY MEMBERS */}
+          {/* FAMILY MEMBERS AND COMPETITION CONSENT */}
           <section className="card">
             <small>{ar ? "أفراد العائلة" : "FAMILY MEMBERS"}</small>
 
@@ -174,17 +187,90 @@ export default async function Page({
             </h2>
 
             <div className="members">
-              {children.map((c) => (
-                <article key={c.id}>
-                  <HeroAvatar avatar={c.avatar} size={64} />
-                  <strong>{c.display_name}</strong>
-                  <small dir="ltr">@{c.username}</small>
-                  <small>
-                    {c.birth_year || (ar ? "بطل رمضان" : "Ramadan Hero")}
-                  </small>
-                </article>
-              ))}
+              {children.map((c) => {
+                const competitionEnabled =
+                  consentByChild.get(c.id) === true;
+
+                return (
+                  <article key={c.id}>
+                    <HeroAvatar avatar={c.avatar} size={64} />
+
+                    <strong>{c.display_name}</strong>
+                    <small dir="ltr">@{c.username}</small>
+
+                    <small>
+                      {c.birth_year || (ar ? "بطل رمضان" : "Ramadan Hero")}
+                    </small>
+
+                    <div
+                      style={{
+                        marginTop: "12px",
+                        paddingTop: "12px",
+                        borderTop: "1px solid rgba(140,120,180,0.2)",
+                        width: "100%",
+                      }}
+                    >
+                      <strong>
+                        🏆 {ar ? "مسابقات رمضان" : "Ramadan Competitions"}
+                      </strong>
+
+                      <p className="tiny">
+                        {ar
+                          ? "السماح لهذا الطفل بالمشاركة في لوحة المتصدرين العالمية وبطولة رمضان باستخدام اسمه المستعار وصورته الرمزية."
+                          : "Allow this child to participate in the Global Leaderboard and Ramadan Tournament using their nickname and avatar."}
+                      </p>
+
+                      <p
+                        style={{
+                          fontWeight: 600,
+                          color: competitionEnabled ? "#16834a" : "#777",
+                          margin: "8px 0",
+                        }}
+                      >
+                        {competitionEnabled
+                          ? ar
+                            ? "✓ المشاركة مفعلة"
+                            : "✓ Participation enabled"
+                          : ar
+                            ? "المشاركة غير مفعلة"
+                            : "Participation disabled"}
+                      </p>
+
+                      <form
+                        action={async () => {
+                          "use server";
+                          await updateChildCompetitionConsent(
+                            c.id,
+                            !competitionEnabled
+                          );
+                        }}
+                      >
+                        <button
+                          type="submit"
+                          className={
+                            competitionEnabled ? "secondary" : "journey-button"
+                          }
+                        >
+                          {competitionEnabled
+                            ? ar
+                              ? "إيقاف المشاركة"
+                              : "Disable participation"
+                            : ar
+                              ? "السماح بالمشاركة"
+                              : "Allow participation"}
+                        </button>
+                      </form>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
+
+            <p className="tiny">
+              {ar
+                ? "المشاركة اختيارية. لن تظهر بيانات الطفل في المسابقات إلا بعد موافقة ولي الأمر. سيتم استخدام الاسم المستعار والصورة الرمزية فقط."
+                : "Participation is optional. A child will not appear in competitions until a parent gives consent. Only the child's nickname and avatar will be used."}
+            </p>
           </section>
 
           {/* CHILD PROGRESS */}
@@ -248,6 +334,7 @@ export default async function Page({
                         }}
                       >
                         <HeroAvatar avatar={c.avatar} size={56} />
+
                         <div>
                           <strong>{c.display_name}</strong>
                           <div>
@@ -270,9 +357,7 @@ export default async function Page({
                         <strong>
                           {ar ? "التقدم للمستوى التالي" : "Next level"}
                         </strong>
-                        <small dir="ltr">
-                          {levelProgress} / 500
-                        </small>
+                        <small dir="ltr">{levelProgress} / 500</small>
                       </div>
 
                       <div
@@ -397,7 +482,7 @@ export default async function Page({
           {/* REWARDS */}
           <RewardsSection language={ar ? "ar" : "en"} />
 
-          {/* ADD A LITTLE HERO - MOVED TO THE END */}
+          {/* ADD A LITTLE HERO */}
           <section className="card">
             <h2>
               {ar ? "🌟 أضف بطلاً صغيراً" : "🌟 Add a little hero"}

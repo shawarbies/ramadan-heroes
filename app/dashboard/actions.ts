@@ -297,3 +297,84 @@ export async function getParentFamilyProgress() {
     children: data ?? [],
   };
 }
+
+
+export async function updateChildCompetitionConsent(
+  childId: string,
+  enabled: boolean
+) {
+  const s = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await s.auth.getUser();
+
+  if (authError || !user) {
+    return { success: false, message: "Not authenticated." };
+  }
+
+  if (
+    typeof childId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(childId) ||
+    typeof enabled !== "boolean"
+  ) {
+    return { success: false, message: "Invalid request." };
+  }
+
+  // Confirm that the child belongs to this parent's family.
+  const { data: child, error: childError } = await s
+    .from("child_profiles")
+    .select("id, family_id")
+    .eq("id", childId)
+    .maybeSingle();
+
+  if (childError || !child) {
+    return { success: false, message: "Child not found." };
+  }
+
+  const { data: family, error: familyError } = await s
+    .from("families")
+    .select("id")
+    .eq("id", child.family_id)
+    .eq("created_by", user.id)
+    .maybeSingle();
+
+  if (familyError || !family) {
+    return { success: false, message: "Not authorized." };
+  }
+
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("child_competition_consents")
+    .upsert(
+      {
+        child_id: child.id,
+        family_id: child.family_id,
+        consented_by: user.id,
+        is_enabled: enabled,
+        consented_at: enabled ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "child_id" }
+    );
+
+  if (error) {
+    console.error("Update competition consent error:", error.message);
+
+    return {
+      success: false,
+      message: "Unable to update competition consent.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+
+  return {
+    success: true,
+    message: enabled
+      ? "Competition participation enabled."
+      : "Competition participation disabled.",
+  };
+}
