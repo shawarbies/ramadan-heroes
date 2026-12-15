@@ -14,6 +14,22 @@ import RewardsSection from "./rewards-section";
 import AvatarPicker from "@/components/avatar-picker";
 import HeroAvatar from "@/components/hero-avatar";
 
+type ProgressChild = {
+  child_id: string;
+  display_name: string;
+  username: string;
+  avatar: string | null;
+  lifetime_stars: number | string;
+  available_stars: number | string;
+  day_streak: number;
+  active_days: number;
+  tasks_completed: number;
+  correct_answers: number;
+  quiz_questions_answered: number;
+  streak_bonus_stars: number;
+  pending_reward_requests: number;
+};
+
 export default async function Page({
   searchParams,
 }: {
@@ -57,8 +73,9 @@ export default async function Page({
       ];
 
   const children = childrenResult.data ?? [];
-  const progressChildren = progressResult.success
-    ? progressResult.children
+
+  const progressChildren: ProgressChild[] = progressResult.success
+    ? (progressResult.children as ProgressChild[])
     : [];
 
   return (
