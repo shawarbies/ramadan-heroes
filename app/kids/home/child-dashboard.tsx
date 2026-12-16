@@ -183,6 +183,11 @@ const taskTranslations: Record<
     description:
       "ساعد في تحضير أو تقديم وجبة الإفطار لعائلتك أو لشخص محتاج.",
   },
+  call_relatives: {
+    title: "تواصل مع عائلتي",
+    description:
+      "اتصل بجدك أو جدتك، أو زر أقاربك، أو أرسل لهم رسالة لطيفة لتخبرهم أنك تهتم بهم.",
+  },
 };
 
 export default function ChildDashboard({
